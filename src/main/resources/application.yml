@@ -1,3 +1,15 @@
 spring:
   application:
     name: ddeulgak
+  profiles:
+    default: local
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ddeulgak
+    username: ddeulgak
+    password: ddeulgak
