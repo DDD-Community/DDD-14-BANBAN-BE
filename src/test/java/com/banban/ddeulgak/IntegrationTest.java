@@ -13,5 +13,4 @@ import org.springframework.context.annotation.Import;
 @Tag("integration")
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
-public @interface IntegrationTest {
-}
+public @interface IntegrationTest {}

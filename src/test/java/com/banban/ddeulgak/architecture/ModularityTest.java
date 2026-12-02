@@ -6,9 +6,8 @@ import org.springframework.modulith.core.ApplicationModules;
 
 class ModularityTest {
 
-	@Test
-	void verifiesModuleBoundaries() {
-		ApplicationModules.of(DdeulgakApplication.class)
-			.verify();
-	}
+  @Test
+  void verifiesModuleBoundaries() {
+    ApplicationModules.of(DdeulgakApplication.class).verify();
+  }
 }
