@@ -73,6 +73,7 @@ dependencyManagement {
 	}
 }
 
+// Spring Modulith가 기본 모듈 탐지 전략 대신 PortInDetectionStrategy를 쓰게 한다
 tasks.withType<Test> {
 	systemProperty("spring.modulith.detection-strategy", "com.banban.ddeulgak.architecture.PortInDetectionStrategy")
 }
