@@ -18,6 +18,7 @@ repositories {
 }
 
 extra["springAiVersion"] = "2.0.3"
+extra["springModulithVersion"] = "2.1.1"
 val querydslVersion = "7.8"
 
 dependencies {
@@ -42,6 +43,9 @@ dependencies {
 	// AI (provider-neutral API only)
 	implementation("org.springframework.ai:spring-ai-client-chat")
 
+	// Architecture
+	implementation("org.springframework.modulith:spring-modulith-starter-core")
+
 	// Lombok
 	compileOnly("org.projectlombok:lombok")
 	annotationProcessor("org.projectlombok:lombok")
@@ -57,15 +61,18 @@ dependencies {
 	testImplementation("org.testcontainers:testcontainers-junit-jupiter")
 	testImplementation("org.testcontainers:testcontainers-postgresql")
 	testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
+	testImplementation("org.springframework.modulith:spring-modulith-starter-test")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 dependencyManagement {
 	imports {
 		mavenBom("org.springframework.ai:spring-ai-bom:${property("springAiVersion")}")
+		mavenBom("org.springframework.modulith:spring-modulith-bom:${property("springModulithVersion")}")
 	}
 }
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	systemProperty("spring.modulith.detection-strategy", "com.banban.ddeulgak.architecture.PortInDetectionStrategy")
 }
