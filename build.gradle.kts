@@ -27,6 +27,9 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
 
+	// Actuator
+	implementation("org.springframework.boot:spring-boot-starter-actuator")
+
 	// Security
 	implementation("org.springframework.boot:spring-boot-starter-security")
 
