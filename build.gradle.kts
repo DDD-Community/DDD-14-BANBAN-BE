@@ -73,6 +73,26 @@ dependencyManagement {
 }
 
 tasks.withType<Test> {
-	useJUnitPlatform()
 	systemProperty("spring.modulith.detection-strategy", "com.banban.ddeulgak.architecture.PortInDetectionStrategy")
+}
+
+tasks.test {
+	useJUnitPlatform {
+		excludeTags("integration")
+	}
+}
+
+val integrationTest by tasks.registering(Test::class) {
+	description = "Runs tests that need Docker (Testcontainers)."
+	group = "verification"
+	testClassesDirs = sourceSets.test.get().output.classesDirs
+	classpath = sourceSets.test.get().runtimeClasspath
+	useJUnitPlatform {
+		includeTags("integration")
+	}
+	shouldRunAfter(tasks.test)
+}
+
+tasks.check {
+	dependsOn(integrationTest)
 }
