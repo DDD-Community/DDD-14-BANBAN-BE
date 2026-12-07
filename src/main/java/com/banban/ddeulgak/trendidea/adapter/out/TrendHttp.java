@@ -1,0 +1,44 @@
+package com.banban.ddeulgak.trendidea.adapter.out;
+
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.function.Supplier;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.databind.JsonNode;
+
+final class TrendHttp {
+  private TrendHttp() {}
+
+  static RestClient client(String baseUrl, Duration readTimeout) {
+    var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    var factory = new JdkClientHttpRequestFactory(http);
+    factory.setReadTimeout(readTimeout);
+    return RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+  }
+
+  static <T> T request(String provider, Supplier<T> call) {
+    try {
+      T response = call.get();
+      if (response == null) {
+        throw new IllegalStateException(provider + " returned an empty response");
+      }
+      return response;
+    } catch (RestClientResponseException exception) {
+      throw new IllegalStateException(provider + " HTTP " + exception.getStatusCode().value());
+    } catch (RestClientException exception) {
+      throw new IllegalStateException(
+          provider + " request failed (" + exception.getClass().getSimpleName() + ")");
+    }
+  }
+
+  static JsonNode array(JsonNode response, String field, String provider) {
+    JsonNode array = response.path(field);
+    if (!array.isArray()) {
+      throw new IllegalStateException(provider + " response is missing " + field);
+    }
+    return array;
+  }
+}

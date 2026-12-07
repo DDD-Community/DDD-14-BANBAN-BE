@@ -1,0 +1,116 @@
+package com.banban.ddeulgak.trendidea.application.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Category;
+import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Source;
+import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Trend;
+import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Response;
+import com.banban.ddeulgak.trendidea.application.port.out.NaverEvidence;
+import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer;
+import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.Analysis;
+import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaStore;
+import com.banban.ddeulgak.trendidea.application.port.out.TrendingSearches;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+class TrendIdeaServiceTest {
+  private static final LocalDate DATE = LocalDate.of(2026, 12, 6);
+  private static final Category TECH = new Category(18, "Technology");
+  private static final Category SCIENCE = new Category(16, "Science");
+  private static final Source SOURCE = new Source("news", "제목", "발췌문", "https://example.com/news");
+  private final TrendingSearches serpApi = mock(TrendingSearches.class);
+  private final NaverEvidence naver = mock(NaverEvidence.class);
+  private final TrendIdeaAnalyzer gpt = mock(TrendIdeaAnalyzer.class);
+  private final TrendIdeaStore store = mock(TrendIdeaStore.class);
+  private final TrendIdeaService service = new TrendIdeaService(serpApi, naver, gpt, store);
+
+  @Test
+  void collectsFivePerCategoryAndStoresOnlyTheTopThreeInGptRankOrder() {
+    when(store.claim(DATE)).thenReturn(true, false);
+    when(serpApi.koreanTrends())
+        .thenReturn(
+            IntStream.rangeClosed(1, 6)
+                .mapToObj(index ->
+                    new Trend(
+                        "키워드" + index,
+                        index,
+                        100,
+                        Instant.EPOCH,
+                        index == 6 ? List.of(TECH, SCIENCE) : List.of(TECH)))
+                .toList());
+    when(naver.sources(any())).thenReturn(List.of(SOURCE));
+    when(naver.interest(any(), any())).thenReturn(Map.of());
+    when(gpt.analyze(eq(TECH), any()))
+        .thenReturn(
+            List.of(
+                analysis(5, "키워드6", 1),
+                analysis(1, "키워드5", 1),
+                analysis(4, "키워드4", 1),
+                analysis(3, "키워드3", 1),
+                analysis(2, "키워드2", 1)));
+    when(gpt.analyze(eq(SCIENCE), any())).thenReturn(List.of(analysis(1, "키워드6", 1)));
+
+    service.collect(DATE);
+    service.collect(DATE);
+
+    verify(serpApi).koreanTrends();
+    verify(naver).interest(List.of("키워드6", "키워드5", "키워드4", "키워드3", "키워드2"), DATE.minusDays(1));
+    verify(naver).interest(List.of("키워드6"), DATE.minusDays(1));
+    verify(naver).sources("키워드6");
+    var snapshots = ArgumentCaptor.forClass(Response.class);
+    verify(store, org.mockito.Mockito.times(2)).save(snapshots.capture());
+    Response tech =
+        snapshots.getAllValues().stream()
+            .filter(response -> response.categoryId() == TECH.id())
+            .findFirst()
+            .orElseThrow();
+    assertThat(tech.cards())
+        .extracting(card -> card.keyword())
+        .containsExactly("키워드5", "키워드2", "키워드3");
+    assertThat(tech.cards().getFirst().sources().getFirst().url()).isEqualTo(SOURCE.url());
+  }
+
+  @Test
+  void rejectsInventedSourceIdsAndContinuesWithOtherCategories() {
+    when(store.claim(DATE)).thenReturn(true);
+    when(serpApi.koreanTrends())
+        .thenReturn(List.of(new Trend("수학자", 100, 10, Instant.EPOCH, List.of(TECH, SCIENCE))));
+    when(naver.interest(any(), any())).thenReturn(Map.of());
+    when(naver.sources("수학자")).thenReturn(List.of(SOURCE));
+    when(gpt.analyze(eq(TECH), any())).thenReturn(List.of(analysis(1, "수학자", 2)));
+    when(gpt.analyze(eq(SCIENCE), any())).thenReturn(List.of(analysis(1, "수학자", 1)));
+
+    service.collect(DATE);
+
+    var snapshot = ArgumentCaptor.forClass(Response.class);
+    verify(store).save(snapshot.capture());
+    assertThat(snapshot.getValue().categoryId()).isEqualTo(SCIENCE.id());
+  }
+
+  @Test
+  void readsStoredResultsWithoutCallingExternalApis() {
+    Response stored = new Response(TECH.id(), TECH.name(), DATE, List.of());
+    when(store.latest(TECH.id())).thenReturn(Optional.of(stored));
+
+    assertThat(service.latest(TECH.id())).isEqualTo(stored);
+    verifyNoInteractions(serpApi, naver, gpt);
+  }
+
+  private Analysis analysis(int rank, String keyword, int sourceId) {
+    return new Analysis(
+        rank, keyword, "배경", "반응", "불편", "아이디어", "고객", List.of("기능"), List.of(sourceId));
+  }
+}
