@@ -16,4 +16,13 @@ public record UserPreference(
       throw new IllegalArgumentException("notificationTime must be on the hour");
     }
   }
+
+  public UserPreference change(
+      InterestCategory interestCategory, IdeaType ideaType, LocalTime notificationTime) {
+    return new UserPreference(
+        userId,
+        interestCategory != null ? interestCategory : this.interestCategory,
+        ideaType != null ? ideaType : this.ideaType,
+        notificationTime != null ? notificationTime : this.notificationTime);
+  }
 }
