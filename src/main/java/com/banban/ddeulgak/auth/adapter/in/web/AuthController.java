@@ -1,6 +1,8 @@
 package com.banban.ddeulgak.auth.adapter.in.web;
 
 import com.banban.ddeulgak.auth.application.port.in.LoginUseCase;
+import com.banban.ddeulgak.auth.application.port.in.LogoutUseCase;
+import com.banban.ddeulgak.auth.application.port.in.RefreshTokenUseCase;
 import com.banban.ddeulgak.auth.application.port.in.RegisterUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +20,8 @@ class AuthController {
 
   private final LoginUseCase loginUseCase;
   private final RegisterUseCase registerUseCase;
+  private final RefreshTokenUseCase refreshTokenUseCase;
+  private final LogoutUseCase logoutUseCase;
 
   @PostMapping("/login")
   TokenResponse login(@Valid @RequestBody LoginRequest request) {
@@ -28,5 +32,16 @@ class AuthController {
   @ResponseStatus(HttpStatus.CREATED)
   TokenResponse register(@Valid @RequestBody RegisterRequest request) {
     return TokenResponse.from(registerUseCase.register(request.toCommand()));
+  }
+
+  @PostMapping("/refresh")
+  TokenResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
+    return TokenResponse.from(refreshTokenUseCase.refresh(request.toCommand()));
+  }
+
+  @PostMapping("/logout")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void logout(@Valid @RequestBody LogoutRequest request) {
+    logoutUseCase.logout(request.toCommand());
   }
 }

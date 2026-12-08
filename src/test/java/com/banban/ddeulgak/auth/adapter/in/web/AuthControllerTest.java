@@ -11,6 +11,7 @@ import com.banban.ddeulgak.auth.application.domain.SocialProvider;
 import com.banban.ddeulgak.auth.application.port.in.AuthErrorCode;
 import com.banban.ddeulgak.auth.application.port.out.SocialTokenVerifier;
 import com.banban.ddeulgak.common.domain.exception.BusinessException;
+import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,10 @@ class AuthControllerTest {
 
   @Test
   void registerReturnsCreatedWithAccessToken() throws Exception {
-    register("09:00").andExpect(status().isCreated()).andExpect(jsonPath("$.accessToken").exists());
+    register("09:00")
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.accessToken").exists())
+        .andExpect(jsonPath("$.refreshToken").exists());
   }
 
   @Test
@@ -100,6 +104,41 @@ class AuthControllerTest {
     register("9시")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+  }
+
+  @Test
+  void refreshReturnsNewTokenPair() throws Exception {
+    String refreshToken = refreshTokenOf(register("09:00"));
+
+    post("/api/v1/auth/refresh", refreshTokenBody(refreshToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.accessToken").exists())
+        .andExpect(jsonPath("$.refreshToken").exists());
+  }
+
+  @Test
+  void invalidRefreshTokenReturnsUnauthorized() throws Exception {
+    post("/api/v1/auth/refresh", refreshTokenBody("unknown"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
+  }
+
+  @Test
+  void logoutReturnsNoContent() throws Exception {
+    String refreshToken = refreshTokenOf(register("09:00"));
+
+    post("/api/v1/auth/logout", refreshTokenBody(refreshToken)).andExpect(status().isNoContent());
+  }
+
+  private static String refreshTokenOf(ResultActions result) throws Exception {
+    return JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.refreshToken");
+  }
+
+  private static String refreshTokenBody(String refreshToken) {
+    return """
+    {"refreshToken": "%s"}
+    """
+        .formatted(refreshToken);
   }
 
   private ResultActions login() throws Exception {

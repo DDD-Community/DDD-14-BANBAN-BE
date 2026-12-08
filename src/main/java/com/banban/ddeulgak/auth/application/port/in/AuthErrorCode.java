@@ -12,7 +12,8 @@ import lombok.experimental.Accessors;
 public enum AuthErrorCode implements ErrorCode {
   INVALID_SOCIAL_TOKEN(ErrorType.UNAUTHORIZED),
   USER_NOT_REGISTERED(ErrorType.NOT_FOUND),
-  ALREADY_REGISTERED(ErrorType.CONFLICT);
+  ALREADY_REGISTERED(ErrorType.CONFLICT),
+  INVALID_REFRESH_TOKEN(ErrorType.UNAUTHORIZED);
 
   private final ErrorType type;
 }

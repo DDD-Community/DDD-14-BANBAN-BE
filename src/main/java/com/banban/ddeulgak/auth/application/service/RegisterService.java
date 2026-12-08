@@ -6,7 +6,6 @@ import com.banban.ddeulgak.auth.application.port.in.AuthErrorCode;
 import com.banban.ddeulgak.auth.application.port.in.AuthTokenResult;
 import com.banban.ddeulgak.auth.application.port.in.RegisterCommand;
 import com.banban.ddeulgak.auth.application.port.in.RegisterUseCase;
-import com.banban.ddeulgak.auth.application.port.out.AccessTokenIssuer;
 import com.banban.ddeulgak.auth.application.port.out.SocialAccountRepository;
 import com.banban.ddeulgak.auth.application.port.out.SocialTokenVerifier;
 import com.banban.ddeulgak.common.domain.exception.BusinessException;
@@ -23,7 +22,7 @@ class RegisterService implements RegisterUseCase {
   private final SocialTokenVerifier socialTokenVerifier;
   private final SocialAccountRepository socialAccountRepository;
   private final RegisterUserUseCase registerUserUseCase;
-  private final AccessTokenIssuer accessTokenIssuer;
+  private final TokenPairIssuer tokenPairIssuer;
 
   @Override
   @Transactional
@@ -45,6 +44,6 @@ class RegisterService implements RegisterUseCase {
                     command.interestCategory(), command.ideaType(), command.notificationTime()))
             .userId();
     socialAccountRepository.save(new SocialAccount(userId, provider, providerUserId));
-    return new AuthTokenResult(accessTokenIssuer.issue(userId));
+    return tokenPairIssuer.issue(userId);
   }
 }

@@ -9,6 +9,10 @@ import com.banban.ddeulgak.auth.application.domain.SocialProvider;
 import com.banban.ddeulgak.auth.application.port.in.AuthErrorCode;
 import com.banban.ddeulgak.auth.application.port.in.LoginCommand;
 import com.banban.ddeulgak.auth.application.port.in.LoginUseCase;
+import com.banban.ddeulgak.auth.application.port.in.LogoutCommand;
+import com.banban.ddeulgak.auth.application.port.in.LogoutUseCase;
+import com.banban.ddeulgak.auth.application.port.in.RefreshTokenCommand;
+import com.banban.ddeulgak.auth.application.port.in.RefreshTokenUseCase;
 import com.banban.ddeulgak.auth.application.port.in.RegisterCommand;
 import com.banban.ddeulgak.auth.application.port.in.RegisterUseCase;
 import com.banban.ddeulgak.auth.application.port.out.SocialTokenVerifier;
@@ -26,6 +30,8 @@ class AuthServiceTest {
 
   @Autowired LoginUseCase loginUseCase;
   @Autowired RegisterUseCase registerUseCase;
+  @Autowired RefreshTokenUseCase refreshTokenUseCase;
+  @Autowired LogoutUseCase logoutUseCase;
   @Autowired JwtDecoder jwtDecoder;
   @MockitoBean SocialTokenVerifier socialTokenVerifier;
 
@@ -62,6 +68,47 @@ class AuthServiceTest {
         .isInstanceOf(BusinessException.class)
         .extracting("errorCode")
         .isEqualTo(AuthErrorCode.ALREADY_REGISTERED);
+  }
+
+  @Test
+  void refreshIssuesNewTokenPairForSameUser() {
+    var registered = registerUseCase.register(registerCommand());
+
+    var refreshed = refreshTokenUseCase.refresh(new RefreshTokenCommand(registered.refreshToken()));
+
+    assertThat(refreshed.refreshToken()).isNotEqualTo(registered.refreshToken());
+    assertThat(jwtDecoder.decode(refreshed.accessToken()).getSubject())
+        .isEqualTo(jwtDecoder.decode(registered.accessToken()).getSubject());
+  }
+
+  @Test
+  void reusingRotatedRefreshTokenRevokesAllTokensOfUser() {
+    var registered = registerUseCase.register(registerCommand());
+    var refreshed = refreshTokenUseCase.refresh(new RefreshTokenCommand(registered.refreshToken()));
+
+    assertInvalidRefreshToken(registered.refreshToken());
+    assertInvalidRefreshToken(refreshed.refreshToken());
+  }
+
+  @Test
+  void refreshAfterLogoutIsRejected() {
+    var registered = registerUseCase.register(registerCommand());
+
+    logoutUseCase.logout(new LogoutCommand(registered.refreshToken()));
+
+    assertInvalidRefreshToken(registered.refreshToken());
+  }
+
+  @Test
+  void unknownRefreshTokenIsRejected() {
+    assertInvalidRefreshToken("unknown");
+  }
+
+  private void assertInvalidRefreshToken(String refreshToken) {
+    assertThatThrownBy(() -> refreshTokenUseCase.refresh(new RefreshTokenCommand(refreshToken)))
+        .isInstanceOf(BusinessException.class)
+        .extracting("errorCode")
+        .isEqualTo(AuthErrorCode.INVALID_REFRESH_TOKEN);
   }
 
   private RegisterCommand registerCommand() {

@@ -15,6 +15,7 @@ jwt:
   issuer: ddeulgak
   audience: ddeulgak-api
   access-token-ttl: 30m
+  refresh-token-ttl: 14d
 
 oauth:
   kakao:
