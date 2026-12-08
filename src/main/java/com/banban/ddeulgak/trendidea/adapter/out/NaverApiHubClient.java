@@ -13,24 +13,31 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.HtmlUtils;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 class NaverApiHubClient implements NaverEvidence {
   private final RestClient client;
+  private final JsonMapper json;
   private final String clientId;
   private final String clientSecret;
 
   NaverApiHubClient(
+      JsonMapper json,
       @Value("${trend-ideas.naver-base-url}") String baseUrl,
       @Value("${trend-ideas.naver-client-id}") String clientId,
       @Value("${trend-ideas.naver-client-secret}") String clientSecret) {
+    this.json = json;
     this.client = TrendHttp.client(baseUrl, Duration.ofSeconds(15));
     this.clientId = clientId;
     this.clientSecret = clientSecret;
@@ -54,17 +61,18 @@ class NaverApiHubClient implements NaverEvidence {
             "keywordGroups",
             groups);
     JsonNode response =
-        TrendHttp.request(
+        requestJson(
             "NAVER Search Trend",
             () ->
                 client
                     .post()
                     .uri("/search-trend/v1/search")
                     .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.APPLICATION_JSON)
                     .headers(this::authenticate)
                     .body(body)
                     .retrieve()
-                    .body(JsonNode.class));
+                    .toEntity(byte[].class));
 
     Map<String, List<Interest>> result = new HashMap<>();
     for (JsonNode group : TrendHttp.array(response, "results", "NAVER Search Trend")) {
@@ -86,15 +94,16 @@ class NaverApiHubClient implements NaverEvidence {
     Set<List<String>> seenContent = new HashSet<>();
     for (String type : List.of("news", "blog", "cafearticle")) {
       JsonNode response =
-          TrendHttp.request(
+          requestJson(
               "NAVER " + type,
               () ->
                   client
                       .get()
                       .uri("/search/v1/{type}?query={keyword}&display=5&sort=sim", type, keyword)
+                      .accept(MediaType.APPLICATION_JSON)
                       .headers(this::authenticate)
                       .retrieve()
-                      .body(JsonNode.class));
+                      .toEntity(byte[].class));
       for (JsonNode item : TrendHttp.array(response, "items", "NAVER " + type)) {
         String title = plainText(item.path("title").asText(""));
         String excerpt = plainText(item.path("description").asText(""));
@@ -116,6 +125,26 @@ class NaverApiHubClient implements NaverEvidence {
       }
     }
     return List.copyOf(sources);
+  }
+
+  private JsonNode requestJson(String provider, Supplier<ResponseEntity<byte[]>> call) {
+    ResponseEntity<byte[]> response = TrendHttp.request(provider, call);
+    byte[] body = response.getBody();
+    if (body == null || body.length == 0) {
+      throw new IllegalStateException(
+          provider + " returned an empty response (HTTP " + response.getStatusCode().value() + ")");
+    }
+    try {
+      return json.readTree(body);
+    } catch (JacksonException exception) {
+      throw new IllegalStateException(
+          provider
+              + " returned invalid JSON (HTTP "
+              + response.getStatusCode().value()
+              + ", Content-Type "
+              + response.getHeaders().getContentType()
+              + ")");
+    }
   }
 
   private void authenticate(HttpHeaders headers) {
