@@ -2,9 +2,12 @@ package com.banban.ddeulgak.auth.adapter.out.persistence.socialaccount;
 
 import com.banban.ddeulgak.auth.application.domain.SocialAccount;
 import com.banban.ddeulgak.auth.application.domain.SocialProvider;
+import com.banban.ddeulgak.auth.application.port.in.AuthErrorCode;
 import com.banban.ddeulgak.auth.application.port.out.SocialAccountRepository;
+import com.banban.ddeulgak.common.domain.exception.BusinessException;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -23,10 +26,19 @@ class SocialAccountPersistenceAdapter implements SocialAccountRepository {
 
   @Override
   public SocialAccount save(SocialAccount socialAccount) {
-    return toDomain(
-        socialAccountJpaRepository.save(
-            new SocialAccountJpaEntity(
-                socialAccount.userId(), socialAccount.provider(), socialAccount.providerUserId())));
+    try {
+      return toDomain(
+          socialAccountJpaRepository.saveAndFlush(
+              new SocialAccountJpaEntity(
+                  socialAccount.userId(),
+                  socialAccount.provider(),
+                  socialAccount.providerUserId())));
+    } catch (DataIntegrityViolationException e) {
+      throw new BusinessException(
+          AuthErrorCode.ALREADY_REGISTERED,
+          "A user is already registered with this " + socialAccount.provider() + " account",
+          e);
+    }
   }
 
   private SocialAccount toDomain(SocialAccountJpaEntity entity) {
