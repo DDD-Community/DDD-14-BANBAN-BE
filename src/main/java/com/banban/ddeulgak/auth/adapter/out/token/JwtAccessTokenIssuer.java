@@ -1,12 +1,11 @@
 package com.banban.ddeulgak.auth.adapter.out.token;
 
 import com.banban.ddeulgak.auth.application.port.out.AccessTokenIssuer;
+import com.banban.ddeulgak.common.config.JwtProperties;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import javax.crypto.SecretKey;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -19,19 +18,11 @@ import org.springframework.stereotype.Component;
 class JwtAccessTokenIssuer implements AccessTokenIssuer {
 
   private final JwtEncoder encoder;
-  private final String issuer;
-  private final String audience;
-  private final Duration accessTokenTtl;
+  private final JwtProperties properties;
 
-  JwtAccessTokenIssuer(
-      SecretKey jwtSecretKey,
-      @Value("${jwt.issuer}") String issuer,
-      @Value("${jwt.audience}") String audience,
-      @Value("${jwt.access-token-ttl}") Duration accessTokenTtl) {
+  JwtAccessTokenIssuer(SecretKey jwtSecretKey, JwtProperties properties) {
     this.encoder = new NimbusJwtEncoder(new ImmutableSecret<>(jwtSecretKey));
-    this.issuer = issuer;
-    this.audience = audience;
-    this.accessTokenTtl = accessTokenTtl;
+    this.properties = properties;
   }
 
   @Override
@@ -39,11 +30,11 @@ class JwtAccessTokenIssuer implements AccessTokenIssuer {
     Instant now = Instant.now();
     JwtClaimsSet claims =
         JwtClaimsSet.builder()
-            .issuer(issuer)
-            .audience(List.of(audience))
+            .issuer(properties.issuer())
+            .audience(List.of(properties.audience()))
             .subject(userId.toString())
             .issuedAt(now)
-            .expiresAt(now.plus(accessTokenTtl))
+            .expiresAt(now.plus(properties.accessTokenTtl()))
             .build();
     return encoder
         .encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))

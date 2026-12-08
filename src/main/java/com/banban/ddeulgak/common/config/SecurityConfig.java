@@ -4,7 +4,7 @@ import java.util.Base64;
 import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -21,6 +21,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
+@EnableConfigurationProperties(JwtProperties.class)
 public class SecurityConfig {
 
   @Bean
@@ -42,22 +43,19 @@ public class SecurityConfig {
   }
 
   @Bean
-  SecretKey jwtSecretKey(@Value("${jwt.secret}") String secret) {
-    return new SecretKeySpec(Base64.getDecoder().decode(secret), "HmacSHA256");
+  SecretKey jwtSecretKey(JwtProperties properties) {
+    return new SecretKeySpec(Base64.getDecoder().decode(properties.secret()), "HmacSHA256");
   }
 
   @Bean
-  JwtDecoder jwtDecoder(
-      SecretKey jwtSecretKey,
-      @Value("${jwt.issuer}") String issuer,
-      @Value("${jwt.audience}") String audience) {
+  JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties properties) {
     NimbusJwtDecoder decoder =
         NimbusJwtDecoder.withSecretKey(jwtSecretKey).macAlgorithm(MacAlgorithm.HS256).build();
     decoder.setJwtValidator(
         new DelegatingOAuth2TokenValidator<>(
-            JwtValidators.createDefaultWithIssuer(issuer),
+            JwtValidators.createDefaultWithIssuer(properties.issuer()),
             new JwtClaimValidator<List<String>>(
-                JwtClaimNames.AUD, aud -> aud != null && aud.contains(audience))));
+                JwtClaimNames.AUD, aud -> aud != null && aud.contains(properties.audience()))));
     return decoder;
   }
 }
