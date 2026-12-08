@@ -62,6 +62,9 @@ class TrendIdeasIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.date").value("2026-12-06"))
         .andExpect(jsonPath("$.cards[0].keyword").value("갤럭시"))
+        .andExpect(jsonPath("$.cards[0].aiAnalysis.rank").value(1))
+        .andExpect(jsonPath("$.cards[0].aiAnalysis.idea").value("아이디어"))
+        .andExpect(jsonPath("$.cards[0].rank").doesNotExist())
         .andExpect(jsonPath("$.cards[0].sources[0].url").value("https://example.com/galaxy"));
     mvc.perform(get("/api/v1/trend-ideas").param("categoryId", "999"))
         .andExpect(status().isOk())

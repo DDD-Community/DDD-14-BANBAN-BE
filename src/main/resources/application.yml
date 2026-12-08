@@ -15,7 +15,7 @@ springdoc:
 
 trend-ideas:
   enabled: ${TREND_IDEAS_ENABLED:false}
-  cron: "${TREND_IDEAS_CRON:0 0 9 * * *}"
+  cron: "${TREND_IDEAS_CRON:0 30 21 * * *}"
   serpapi-base-url: ${SERPAPI_BASE_URL:https://serpapi.com}
   serpapi-key: ${SERPAPI_API_KEY:}
   naver-base-url: ${NAVER_API_HUB_BASE_URL:https://naverapihub.apigw.ntruss.com}

@@ -1,7 +1,12 @@
 package com.banban.ddeulgak.trendidea.adapter.in;
 
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas;
-import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Response;
+import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Card;
+import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Citation;
+import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Interest;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -17,10 +22,55 @@ class TrendIdeaController {
   }
 
   @GetMapping("/api/v1/trend-ideas")
-  Response latest(@RequestParam("categoryId") int categoryId) {
+  TrendIdeasResponse latest(@RequestParam("categoryId") int categoryId) {
     if (categoryId < 1) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "categoryId must be positive");
     }
-    return trendIdeas.latest(categoryId);
+    var result = trendIdeas.latest(categoryId);
+    return new TrendIdeasResponse(
+        result.categoryId(),
+        result.categoryName(),
+        result.date(),
+        result.cards().stream().map(CardResponse::from).toList());
   }
+
+  record TrendIdeasResponse(
+      int categoryId, String categoryName, LocalDate date, List<CardResponse> cards) {}
+
+  record CardResponse(
+      String keyword,
+      long searchVolume,
+      long increasePercentage,
+      Instant startedAt,
+      List<Interest> naverInterest,
+      AiAnalysis aiAnalysis,
+      List<Citation> sources) {
+
+    static CardResponse from(Card card) {
+      return new CardResponse(
+          card.keyword(),
+          card.searchVolume(),
+          card.increasePercentage(),
+          card.startedAt(),
+          card.naverInterest(),
+          new AiAnalysis(
+              card.rank(),
+              card.background(),
+              card.reactions(),
+              card.painPoints(),
+              card.idea(),
+              card.targetCustomer(),
+              card.coreFeatures()),
+          card.sources());
+    }
+  }
+
+  record AiAnalysis(
+      int rank,
+      String background,
+      String reactions,
+      String painPoints,
+      String idea,
+      String targetCustomer,
+      List<String> coreFeatures) {}
 }
