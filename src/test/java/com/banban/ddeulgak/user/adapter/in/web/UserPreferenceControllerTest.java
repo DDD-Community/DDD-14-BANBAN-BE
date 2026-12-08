@@ -45,7 +45,7 @@ class UserPreferenceControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.interestCategory").value("DEV_AI"))
         .andExpect(jsonPath("$.ideaType").value("PRACTICAL_TOOL"))
-        .andExpect(jsonPath("$.notificationTime").value("09:00:00"));
+        .andExpect(jsonPath("$.notificationTime").value("09:00"));
   }
 
   @Test
@@ -57,7 +57,7 @@ class UserPreferenceControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.interestCategory").value("FOOD"))
         .andExpect(jsonPath("$.ideaType").value("PRACTICAL_TOOL"))
-        .andExpect(jsonPath("$.notificationTime").value("09:00:00"));
+        .andExpect(jsonPath("$.notificationTime").value("09:00"));
   }
 
   @Test
