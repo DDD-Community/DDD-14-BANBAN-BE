@@ -12,6 +12,8 @@ spring:
 
 jwt:
   secret: ${JWT_SECRET}
+  issuer: ddeulgak
+  audience: ddeulgak-api
   access-token-ttl: 30m
 
 oauth:
