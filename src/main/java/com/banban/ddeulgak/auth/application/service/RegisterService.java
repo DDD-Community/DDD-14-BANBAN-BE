@@ -1,14 +1,15 @@
 package com.banban.ddeulgak.auth.application.service;
 
-import com.banban.ddeulgak.auth.application.domain.AlreadyRegisteredException;
 import com.banban.ddeulgak.auth.application.domain.SocialAccount;
 import com.banban.ddeulgak.auth.application.domain.SocialProvider;
+import com.banban.ddeulgak.auth.application.port.in.AuthErrorCode;
 import com.banban.ddeulgak.auth.application.port.in.AuthTokenResult;
 import com.banban.ddeulgak.auth.application.port.in.RegisterCommand;
 import com.banban.ddeulgak.auth.application.port.in.RegisterUseCase;
 import com.banban.ddeulgak.auth.application.port.out.AccessTokenIssuer;
 import com.banban.ddeulgak.auth.application.port.out.SocialAccountRepository;
 import com.banban.ddeulgak.auth.application.port.out.SocialTokenVerifier;
+import com.banban.ddeulgak.common.domain.exception.BusinessException;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserUseCase;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +33,9 @@ class RegisterService implements RegisterUseCase {
     if (socialAccountRepository
         .findByProviderAndProviderUserId(provider, providerUserId)
         .isPresent()) {
-      throw new AlreadyRegisteredException(provider);
+      throw new BusinessException(
+          AuthErrorCode.ALREADY_REGISTERED,
+          "A user is already registered with this " + provider + " account");
     }
 
     Long userId =

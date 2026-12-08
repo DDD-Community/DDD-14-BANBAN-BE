@@ -5,14 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 
 import com.banban.ddeulgak.IntegrationTest;
-import com.banban.ddeulgak.auth.application.domain.AlreadyRegisteredException;
 import com.banban.ddeulgak.auth.application.domain.SocialProvider;
-import com.banban.ddeulgak.auth.application.domain.UserNotRegisteredException;
+import com.banban.ddeulgak.auth.application.port.in.AuthErrorCode;
 import com.banban.ddeulgak.auth.application.port.in.LoginCommand;
 import com.banban.ddeulgak.auth.application.port.in.LoginUseCase;
 import com.banban.ddeulgak.auth.application.port.in.RegisterCommand;
 import com.banban.ddeulgak.auth.application.port.in.RegisterUseCase;
 import com.banban.ddeulgak.auth.application.port.out.SocialTokenVerifier;
+import com.banban.ddeulgak.common.domain.exception.BusinessException;
 import java.time.LocalTime;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,7 +49,9 @@ class AuthServiceTest {
   @Test
   void loginWithoutRegisterIsRejected() {
     assertThatThrownBy(() -> loginUseCase.login(new LoginCommand("KAKAO", idToken)))
-        .isInstanceOf(UserNotRegisteredException.class);
+        .isInstanceOf(BusinessException.class)
+        .extracting("errorCode")
+        .isEqualTo(AuthErrorCode.USER_NOT_REGISTERED);
   }
 
   @Test
@@ -57,7 +59,9 @@ class AuthServiceTest {
     registerUseCase.register(registerCommand());
 
     assertThatThrownBy(() -> registerUseCase.register(registerCommand()))
-        .isInstanceOf(AlreadyRegisteredException.class);
+        .isInstanceOf(BusinessException.class)
+        .extracting("errorCode")
+        .isEqualTo(AuthErrorCode.ALREADY_REGISTERED);
   }
 
   private RegisterCommand registerCommand() {

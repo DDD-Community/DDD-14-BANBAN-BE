@@ -3,8 +3,9 @@ package com.banban.ddeulgak.auth.adapter.out.social;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.banban.ddeulgak.auth.application.domain.InvalidSocialTokenException;
 import com.banban.ddeulgak.auth.application.domain.SocialProvider;
+import com.banban.ddeulgak.auth.application.port.in.AuthErrorCode;
+import com.banban.ddeulgak.common.domain.exception.BusinessException;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
@@ -52,7 +53,9 @@ class SocialTokenVerifierAdapterTest {
     String token = sign(otherKey, SocialTokenVerifierConfig.KAKAO_ISSUER, CLIENT_ID, future());
 
     assertThatThrownBy(() -> verifier.verify(SocialProvider.KAKAO, token))
-        .isInstanceOf(InvalidSocialTokenException.class);
+        .isInstanceOf(BusinessException.class)
+        .extracting("errorCode")
+        .isEqualTo(AuthErrorCode.INVALID_SOCIAL_TOKEN);
   }
 
   @Test
@@ -61,7 +64,9 @@ class SocialTokenVerifierAdapterTest {
         sign(providerKey, SocialTokenVerifierConfig.KAKAO_ISSUER, "other-client-id", future());
 
     assertThatThrownBy(() -> verifier.verify(SocialProvider.KAKAO, token))
-        .isInstanceOf(InvalidSocialTokenException.class);
+        .isInstanceOf(BusinessException.class)
+        .extracting("errorCode")
+        .isEqualTo(AuthErrorCode.INVALID_SOCIAL_TOKEN);
   }
 
   @Test
@@ -69,7 +74,9 @@ class SocialTokenVerifierAdapterTest {
     String token = sign(providerKey, SocialTokenVerifierConfig.APPLE_ISSUER, CLIENT_ID, future());
 
     assertThatThrownBy(() -> verifier.verify(SocialProvider.KAKAO, token))
-        .isInstanceOf(InvalidSocialTokenException.class);
+        .isInstanceOf(BusinessException.class)
+        .extracting("errorCode")
+        .isEqualTo(AuthErrorCode.INVALID_SOCIAL_TOKEN);
   }
 
   @Test
@@ -82,7 +89,9 @@ class SocialTokenVerifierAdapterTest {
             Instant.now().minusSeconds(120));
 
     assertThatThrownBy(() -> verifier.verify(SocialProvider.KAKAO, token))
-        .isInstanceOf(InvalidSocialTokenException.class);
+        .isInstanceOf(BusinessException.class)
+        .extracting("errorCode")
+        .isEqualTo(AuthErrorCode.INVALID_SOCIAL_TOKEN);
   }
 
   private static Instant future() {

@@ -1,8 +1,9 @@
 package com.banban.ddeulgak.auth.adapter.out.social;
 
-import com.banban.ddeulgak.auth.application.domain.InvalidSocialTokenException;
 import com.banban.ddeulgak.auth.application.domain.SocialProvider;
+import com.banban.ddeulgak.auth.application.port.in.AuthErrorCode;
 import com.banban.ddeulgak.auth.application.port.out.SocialTokenVerifier;
+import com.banban.ddeulgak.common.domain.exception.BusinessException;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -18,7 +19,8 @@ class SocialTokenVerifierAdapter implements SocialTokenVerifier {
     try {
       return decoders.get(provider).decode(idToken).getSubject();
     } catch (JwtException e) {
-      throw new InvalidSocialTokenException(provider, e);
+      throw new BusinessException(
+          AuthErrorCode.INVALID_SOCIAL_TOKEN, "Invalid " + provider + " id_token", e);
     }
   }
 }
