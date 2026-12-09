@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -58,7 +59,7 @@ class TrendIdeasIntegrationTest {
     collector.collect(date.plusDays(1));
     clearInvocations(serpApi, naver, gpt);
 
-    mvc.perform(get("/api/v1/trend-ideas").param("categoryId", "18"))
+    mvc.perform(get("/api/v1/trend-ideas").param("categoryId", "18").with(jwt()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.date").value("2026-12-06"))
         .andExpect(jsonPath("$.cards[0].keyword").value("갤럭시"))
@@ -66,7 +67,7 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.cards[0].aiAnalysis.idea").value("아이디어"))
         .andExpect(jsonPath("$.cards[0].rank").doesNotExist())
         .andExpect(jsonPath("$.cards[0].sources[0].url").value("https://example.com/galaxy"));
-    mvc.perform(get("/api/v1/trend-ideas").param("categoryId", "999"))
+    mvc.perform(get("/api/v1/trend-ideas").param("categoryId", "999").with(jwt()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.cards").isEmpty());
     verifyNoInteractions(serpApi, naver, gpt);
