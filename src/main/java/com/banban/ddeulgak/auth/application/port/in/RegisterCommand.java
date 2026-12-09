@@ -7,4 +7,5 @@ public record RegisterCommand(
     String idToken,
     String interestCategory,
     String ideaType,
-    LocalTime notificationTime) {}
+    LocalTime notificationTime,
+    boolean pushEnabled) {}

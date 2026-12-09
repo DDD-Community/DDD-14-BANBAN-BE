@@ -25,7 +25,7 @@ class SocialAccountPersistenceAdapterTest {
   void savingDuplicateSocialAccountThrowsAlreadyRegistered() {
     UUID userId =
         registerUserUseCase
-            .register(new RegisterUserCommand("FOOD", "MEME_TREND", LocalTime.of(9, 0)))
+            .register(new RegisterUserCommand("FOOD", "MEME_TREND", LocalTime.of(9, 0), true))
             .userId();
     var account = new SocialAccount(userId, SocialProvider.APPLE, UUID.randomUUID().toString());
     socialAccountRepository.save(account);

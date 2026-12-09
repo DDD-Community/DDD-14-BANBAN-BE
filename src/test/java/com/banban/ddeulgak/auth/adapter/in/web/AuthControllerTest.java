@@ -45,6 +45,37 @@ class AuthControllerTest {
   }
 
   @Test
+  void registerSavesPushEnabledFromRequest() throws Exception {
+    String accessToken =
+        JsonPath.read(
+            register("09:00").andReturn().getResponse().getContentAsString(), "$.accessToken");
+
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.get("/api/v1/users/me/preferences")
+                .header("Authorization", "Bearer " + accessToken))
+        .andExpect(jsonPath("$.pushEnabled").value(false));
+  }
+
+  @Test
+  void registerWithoutPushEnabledReturnsBadRequest() throws Exception {
+    post(
+            "/api/v1/auth/register",
+            """
+            {
+              "provider": "KAKAO",
+              "idToken": "%s",
+              "interestCategory": "DEV_AI",
+              "ideaType": "PRACTICAL_TOOL",
+              "notificationTime": "09:00"
+            }
+            """
+                .formatted(idToken))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+  }
+
+  @Test
   void loginAfterRegisterReturnsAccessToken() throws Exception {
     register("09:00");
 
@@ -159,7 +190,8 @@ class AuthControllerTest {
           "idToken": "%s",
           "interestCategory": "DEV_AI",
           "ideaType": "PRACTICAL_TOOL",
-          "notificationTime": "%s"
+          "notificationTime": "%s",
+          "pushEnabled": false
         }
         """
             .formatted(idToken, notificationTime));

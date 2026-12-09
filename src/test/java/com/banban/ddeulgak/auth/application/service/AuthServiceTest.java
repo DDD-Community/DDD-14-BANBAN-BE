@@ -112,6 +112,7 @@ class AuthServiceTest {
   }
 
   private RegisterCommand registerCommand() {
-    return new RegisterCommand("KAKAO", idToken, "DEV_AI", "PRACTICAL_TOOL", LocalTime.of(9, 0));
+    return new RegisterCommand(
+        "KAKAO", idToken, "DEV_AI", "PRACTICAL_TOOL", LocalTime.of(9, 0), true);
   }
 }

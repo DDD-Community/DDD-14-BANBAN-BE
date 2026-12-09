@@ -21,14 +21,6 @@ public record UserPreference(
     }
   }
 
-  public static UserPreference initial(
-      UUID userId,
-      InterestCategory interestCategory,
-      IdeaType ideaType,
-      LocalTime notificationTime) {
-    return new UserPreference(userId, interestCategory, ideaType, notificationTime, true);
-  }
-
   public UserPreference change(
       InterestCategory interestCategory,
       IdeaType ideaType,

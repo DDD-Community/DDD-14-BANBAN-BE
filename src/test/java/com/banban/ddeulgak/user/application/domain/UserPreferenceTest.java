@@ -28,7 +28,8 @@ class UserPreferenceTest {
   }
 
   private static UserPreference preferenceAt(LocalTime time) {
-    return UserPreference.initial(USER_ID, InterestCategory.DEV_AI, IdeaType.PRACTICAL_TOOL, time);
+    return new UserPreference(
+        USER_ID, InterestCategory.DEV_AI, IdeaType.PRACTICAL_TOOL, time, true);
   }
 
   @Test
@@ -38,7 +39,7 @@ class UserPreferenceTest {
 
     assertThat(changed)
         .isEqualTo(
-            UserPreference.initial(
-                USER_ID, InterestCategory.FOOD, IdeaType.PRACTICAL_TOOL, LocalTime.of(9, 0)));
+            new UserPreference(
+                USER_ID, InterestCategory.FOOD, IdeaType.PRACTICAL_TOOL, LocalTime.of(9, 0), true));
   }
 }

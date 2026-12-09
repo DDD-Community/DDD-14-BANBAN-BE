@@ -56,9 +56,12 @@ record RegisterRequest(
     @Schema(description = "알림 시간 (24시간 HH:mm, 정각만)", type = "string", example = "21:00")
         @NotNull
         @JsonFormat(pattern = "HH:mm")
-        LocalTime notificationTime) {
+        LocalTime notificationTime,
+    @Schema(description = "푸시 알림 허용 여부 (OS 알림 권한 결과)", example = "true") @NotNull
+        Boolean pushEnabled) {
 
   RegisterCommand toCommand() {
-    return new RegisterCommand(provider, idToken, interestCategory, ideaType, notificationTime);
+    return new RegisterCommand(
+        provider, idToken, interestCategory, ideaType, notificationTime, pushEnabled);
   }
 }

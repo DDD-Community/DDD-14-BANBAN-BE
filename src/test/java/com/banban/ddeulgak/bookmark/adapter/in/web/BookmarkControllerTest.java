@@ -155,7 +155,7 @@ class BookmarkControllerTest {
   private String newUserToken() {
     UUID userId =
         registerUserUseCase
-            .register(new RegisterUserCommand("DEV_AI", "PRACTICAL_TOOL", LocalTime.of(9, 0)))
+            .register(new RegisterUserCommand("DEV_AI", "PRACTICAL_TOOL", LocalTime.of(9, 0), true))
             .userId();
     return accessTokenIssuer.issue(userId);
   }

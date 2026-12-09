@@ -23,19 +23,23 @@ class RegisterUserServiceTest {
   void registersUserWithPreference() {
     var result =
         registerUserUseCase.register(
-            new RegisterUserCommand("FOOD", "MEME_TREND", LocalTime.of(21, 0)));
+            new RegisterUserCommand("FOOD", "MEME_TREND", LocalTime.of(21, 0), false));
 
     assertThat(userPreferenceRepository.findByUserId(result.userId()))
         .contains(
-            UserPreference.initial(
-                result.userId(), InterestCategory.FOOD, IdeaType.MEME_TREND, LocalTime.of(21, 0)));
+            new UserPreference(
+                result.userId(),
+                InterestCategory.FOOD,
+                IdeaType.MEME_TREND,
+                LocalTime.of(21, 0),
+                false));
   }
 
   @Test
   void issuesTimeOrderedUserId() {
     var result =
         registerUserUseCase.register(
-            new RegisterUserCommand("FOOD", "MEME_TREND", LocalTime.of(21, 0)));
+            new RegisterUserCommand("FOOD", "MEME_TREND", LocalTime.of(21, 0), false));
 
     assertThat(result.userId().version()).isEqualTo(7);
   }

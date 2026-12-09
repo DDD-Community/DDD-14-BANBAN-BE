@@ -33,7 +33,7 @@ class UserPreferenceControllerTest {
   void setUp() {
     UUID userId =
         registerUserUseCase
-            .register(new RegisterUserCommand("DEV_AI", "PRACTICAL_TOOL", LocalTime.of(9, 0)))
+            .register(new RegisterUserCommand("DEV_AI", "PRACTICAL_TOOL", LocalTime.of(9, 0), true))
             .userId();
     accessToken = accessTokenIssuer.issue(userId);
   }
