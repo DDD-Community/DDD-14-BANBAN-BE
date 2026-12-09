@@ -5,7 +5,6 @@ import com.banban.ddeulgak.bookmark.application.port.in.DeleteBookmarksUseCase;
 import com.banban.ddeulgak.bookmark.application.port.in.GetBookmarksUseCase;
 import com.banban.ddeulgak.bookmark.application.port.in.SaveBookmarkUseCase;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/bookmarks")
 @RequiredArgsConstructor
-class BookmarkController {
+class BookmarkController implements BookmarkApi {
 
   private final SaveBookmarkUseCase saveBookmarkUseCase;
   private final GetBookmarksUseCase getBookmarksUseCase;
@@ -32,19 +31,22 @@ class BookmarkController {
 
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
-  SaveBookmarkResponse save(
+  @Override
+  public SaveBookmarkResponse save(
       @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SaveBookmarkRequest request) {
     return new SaveBookmarkResponse(saveBookmarkUseCase.save(request.toCommand(userId(jwt))));
   }
 
   @GetMapping
-  BookmarksResponse list(@AuthenticationPrincipal Jwt jwt) {
+  @Override
+  public BookmarksResponse list(@AuthenticationPrincipal Jwt jwt) {
     return BookmarksResponse.from(getBookmarksUseCase.list(userId(jwt)));
   }
 
   @DeleteMapping
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  void delete(@AuthenticationPrincipal Jwt jwt, @RequestParam @NotEmpty List<UUID> ids) {
+  @Override
+  public void delete(@AuthenticationPrincipal Jwt jwt, @RequestParam List<UUID> ids) {
     deleteBookmarksUseCase.delete(new DeleteBookmarksCommand(userId(jwt), ids));
   }
 

@@ -15,18 +15,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/users/me/preferences")
 @RequiredArgsConstructor
-class UserPreferenceController {
+class UserPreferenceController implements UserPreferenceApi {
 
   private final GetUserPreferenceUseCase getUserPreferenceUseCase;
   private final UpdateUserPreferenceUseCase updateUserPreferenceUseCase;
 
   @GetMapping
-  UserPreferenceResponse get(@AuthenticationPrincipal Jwt jwt) {
+  @Override
+  public UserPreferenceResponse get(@AuthenticationPrincipal Jwt jwt) {
     return UserPreferenceResponse.from(getUserPreferenceUseCase.get(userId(jwt)));
   }
 
   @PatchMapping
-  UserPreferenceResponse update(
+  @Override
+  public UserPreferenceResponse update(
       @AuthenticationPrincipal Jwt jwt, @RequestBody UpdateUserPreferenceRequest request) {
     return UserPreferenceResponse.from(
         updateUserPreferenceUseCase.update(request.toCommand(userId(jwt))));
