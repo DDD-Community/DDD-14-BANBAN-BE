@@ -19,6 +19,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,6 +56,11 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     return store
         .latest(categoryId)
         .orElseGet(() -> new Response(categoryId, null, null, List.of()));
+  }
+
+  @Override
+  public Optional<Response> find(int categoryId, LocalDate date) {
+    return store.find(categoryId, date);
   }
 
   @Override

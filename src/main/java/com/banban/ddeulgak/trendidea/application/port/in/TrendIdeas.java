@@ -3,9 +3,12 @@ package com.banban.ddeulgak.trendidea.application.port.in;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public interface TrendIdeas {
   Response latest(int categoryId);
+
+  Optional<Response> find(int categoryId, LocalDate date);
 
   record Response(int categoryId, String categoryName, LocalDate date, List<Card> cards) {}
 
