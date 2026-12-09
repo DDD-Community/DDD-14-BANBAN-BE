@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
-class AuthController {
+class AuthController implements AuthApi {
 
   private final LoginUseCase loginUseCase;
   private final RegisterUseCase registerUseCase;
@@ -24,24 +24,28 @@ class AuthController {
   private final LogoutUseCase logoutUseCase;
 
   @PostMapping("/login")
-  TokenResponse login(@Valid @RequestBody LoginRequest request) {
+  @Override
+  public TokenResponse login(@Valid @RequestBody LoginRequest request) {
     return TokenResponse.from(loginUseCase.login(request.toCommand()));
   }
 
   @PostMapping("/register")
   @ResponseStatus(HttpStatus.CREATED)
-  TokenResponse register(@Valid @RequestBody RegisterRequest request) {
+  @Override
+  public TokenResponse register(@Valid @RequestBody RegisterRequest request) {
     return TokenResponse.from(registerUseCase.register(request.toCommand()));
   }
 
   @PostMapping("/refresh")
-  TokenResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
+  @Override
+  public TokenResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
     return TokenResponse.from(refreshTokenUseCase.refresh(request.toCommand()));
   }
 
   @PostMapping("/logout")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  void logout(@Valid @RequestBody LogoutRequest request) {
+  @Override
+  public void logout(@Valid @RequestBody LogoutRequest request) {
     logoutUseCase.logout(request.toCommand());
   }
 }

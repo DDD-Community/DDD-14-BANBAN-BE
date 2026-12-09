@@ -10,4 +10,6 @@ public interface TrendIdeaStore {
   void save(Response response);
 
   Optional<Response> latest(int categoryId);
+
+  Optional<Response> find(int categoryId, LocalDate date);
 }

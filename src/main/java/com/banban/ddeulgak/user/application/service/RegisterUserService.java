@@ -29,7 +29,8 @@ class RegisterUserService implements RegisterUserUseCase {
             user.id(),
             InterestCategory.valueOf(command.interestCategory()),
             IdeaType.valueOf(command.ideaType()),
-            command.notificationTime()));
+            command.notificationTime(),
+            command.pushEnabled()));
     return new RegisterUserResult(user.id());
   }
 }

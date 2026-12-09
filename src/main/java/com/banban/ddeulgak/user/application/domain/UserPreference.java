@@ -5,7 +5,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 public record UserPreference(
-    UUID userId, InterestCategory interestCategory, IdeaType ideaType, LocalTime notificationTime) {
+    UUID userId,
+    InterestCategory interestCategory,
+    IdeaType ideaType,
+    LocalTime notificationTime,
+    boolean pushEnabled) {
 
   public UserPreference {
     Objects.requireNonNull(userId);
@@ -15,5 +19,18 @@ public record UserPreference(
     if (!notificationTime.equals(notificationTime.withMinute(0).withSecond(0).withNano(0))) {
       throw new IllegalArgumentException("notificationTime must be on the hour");
     }
+  }
+
+  public UserPreference change(
+      InterestCategory interestCategory,
+      IdeaType ideaType,
+      LocalTime notificationTime,
+      Boolean pushEnabled) {
+    return new UserPreference(
+        userId,
+        interestCategory != null ? interestCategory : this.interestCategory,
+        ideaType != null ? ideaType : this.ideaType,
+        notificationTime != null ? notificationTime : this.notificationTime,
+        pushEnabled != null ? pushEnabled : this.pushEnabled);
   }
 }

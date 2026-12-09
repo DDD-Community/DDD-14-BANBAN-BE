@@ -55,4 +55,19 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
         .stream()
         .findFirst();
   }
+
+  @Override
+  public Optional<Response> find(int categoryId, LocalDate date) {
+    return jdbc
+        .query(
+            """
+            SELECT payload FROM trend_idea_snapshot
+            WHERE category_id = ? AND run_date = ?
+            """,
+            (result, row) -> json.readValue(result.getString("payload"), Response.class),
+            categoryId,
+            date)
+        .stream()
+        .findFirst();
+  }
 }

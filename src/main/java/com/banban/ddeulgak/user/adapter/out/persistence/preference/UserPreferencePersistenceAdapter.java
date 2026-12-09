@@ -29,6 +29,7 @@ class UserPreferencePersistenceAdapter implements UserPreferenceRepository {
         preference.interestCategory(),
         preference.ideaType(),
         preference.notificationTime(),
+        preference.pushEnabled(),
         null);
   }
 
@@ -37,6 +38,7 @@ class UserPreferencePersistenceAdapter implements UserPreferenceRepository {
         entity.getUserId(),
         entity.getInterestCategory(),
         entity.getIdeaType(),
-        entity.getNotificationTime());
+        entity.getNotificationTime(),
+        entity.isPushEnabled());
   }
 }
