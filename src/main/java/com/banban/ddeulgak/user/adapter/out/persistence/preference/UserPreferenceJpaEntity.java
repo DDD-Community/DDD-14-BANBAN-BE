@@ -33,5 +33,7 @@ class UserPreferenceJpaEntity {
 
   private LocalTime notificationTime;
 
+  private boolean pushEnabled;
+
   @UpdateTimestamp private Instant updatedAt;
 }

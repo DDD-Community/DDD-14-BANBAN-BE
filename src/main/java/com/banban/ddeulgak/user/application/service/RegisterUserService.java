@@ -25,7 +25,7 @@ class RegisterUserService implements RegisterUserUseCase {
   public RegisterUserResult register(RegisterUserCommand command) {
     User user = userRepository.save(User.create());
     userPreferenceRepository.save(
-        new UserPreference(
+        UserPreference.initial(
             user.id(),
             InterestCategory.valueOf(command.interestCategory()),
             IdeaType.valueOf(command.ideaType()),

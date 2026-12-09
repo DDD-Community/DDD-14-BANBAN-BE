@@ -37,7 +37,8 @@ class UserPreferenceService implements GetUserPreferenceUseCase, UpdateUserPrefe
                     ? InterestCategory.valueOf(command.interestCategory())
                     : null,
                 command.ideaType() != null ? IdeaType.valueOf(command.ideaType()) : null,
-                command.notificationTime());
+                command.notificationTime(),
+                command.pushEnabled());
     return toResult(userPreferenceRepository.save(changed));
   }
 
@@ -52,6 +53,7 @@ class UserPreferenceService implements GetUserPreferenceUseCase, UpdateUserPrefe
     return new UserPreferenceResult(
         preference.interestCategory().name(),
         preference.ideaType().name(),
-        preference.notificationTime());
+        preference.notificationTime(),
+        preference.pushEnabled());
   }
 }

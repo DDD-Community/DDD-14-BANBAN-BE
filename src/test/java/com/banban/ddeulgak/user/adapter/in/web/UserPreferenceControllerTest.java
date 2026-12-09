@@ -45,7 +45,19 @@ class UserPreferenceControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.interestCategory").value("DEV_AI"))
         .andExpect(jsonPath("$.ideaType").value("PRACTICAL_TOOL"))
-        .andExpect(jsonPath("$.notificationTime").value("09:00"));
+        .andExpect(jsonPath("$.notificationTime").value("09:00"))
+        .andExpect(jsonPath("$.pushEnabled").value(true));
+  }
+
+  @Test
+  void patchTurnsPushOff() throws Exception {
+    patchWith(
+            """
+            {"pushEnabled": false}
+            """)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.pushEnabled").value(false))
+        .andExpect(jsonPath("$.interestCategory").value("DEV_AI"));
   }
 
   @Test

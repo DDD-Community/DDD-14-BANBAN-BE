@@ -5,7 +5,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 public record UserPreference(
-    UUID userId, InterestCategory interestCategory, IdeaType ideaType, LocalTime notificationTime) {
+    UUID userId,
+    InterestCategory interestCategory,
+    IdeaType ideaType,
+    LocalTime notificationTime,
+    boolean pushEnabled) {
 
   public UserPreference {
     Objects.requireNonNull(userId);
@@ -17,12 +21,24 @@ public record UserPreference(
     }
   }
 
+  public static UserPreference initial(
+      UUID userId,
+      InterestCategory interestCategory,
+      IdeaType ideaType,
+      LocalTime notificationTime) {
+    return new UserPreference(userId, interestCategory, ideaType, notificationTime, true);
+  }
+
   public UserPreference change(
-      InterestCategory interestCategory, IdeaType ideaType, LocalTime notificationTime) {
+      InterestCategory interestCategory,
+      IdeaType ideaType,
+      LocalTime notificationTime,
+      Boolean pushEnabled) {
     return new UserPreference(
         userId,
         interestCategory != null ? interestCategory : this.interestCategory,
         ideaType != null ? ideaType : this.ideaType,
-        notificationTime != null ? notificationTime : this.notificationTime);
+        notificationTime != null ? notificationTime : this.notificationTime,
+        pushEnabled != null ? pushEnabled : this.pushEnabled);
   }
 }

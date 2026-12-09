@@ -28,17 +28,17 @@ class UserPreferenceTest {
   }
 
   private static UserPreference preferenceAt(LocalTime time) {
-    return new UserPreference(USER_ID, InterestCategory.DEV_AI, IdeaType.PRACTICAL_TOOL, time);
+    return UserPreference.initial(USER_ID, InterestCategory.DEV_AI, IdeaType.PRACTICAL_TOOL, time);
   }
 
   @Test
   void changeKeepsFieldsThatAreNotGiven() {
     UserPreference changed =
-        preferenceAt(LocalTime.of(9, 0)).change(InterestCategory.FOOD, null, null);
+        preferenceAt(LocalTime.of(9, 0)).change(InterestCategory.FOOD, null, null, null);
 
     assertThat(changed)
         .isEqualTo(
-            new UserPreference(
+            UserPreference.initial(
                 USER_ID, InterestCategory.FOOD, IdeaType.PRACTICAL_TOOL, LocalTime.of(9, 0)));
   }
 }

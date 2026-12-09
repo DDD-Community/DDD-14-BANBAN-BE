@@ -27,7 +27,7 @@ class RegisterUserServiceTest {
 
     assertThat(userPreferenceRepository.findByUserId(result.userId()))
         .contains(
-            new UserPreference(
+            UserPreference.initial(
                 result.userId(), InterestCategory.FOOD, IdeaType.MEME_TREND, LocalTime.of(21, 0)));
   }
 
