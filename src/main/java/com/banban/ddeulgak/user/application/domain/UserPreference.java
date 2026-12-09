@@ -1,0 +1,19 @@
+package com.banban.ddeulgak.user.application.domain;
+
+import java.time.LocalTime;
+import java.util.Objects;
+import java.util.UUID;
+
+public record UserPreference(
+    UUID userId, InterestCategory interestCategory, IdeaType ideaType, LocalTime notificationTime) {
+
+  public UserPreference {
+    Objects.requireNonNull(userId);
+    Objects.requireNonNull(interestCategory);
+    Objects.requireNonNull(ideaType);
+    Objects.requireNonNull(notificationTime);
+    if (!notificationTime.equals(notificationTime.withMinute(0).withSecond(0).withNano(0))) {
+      throw new IllegalArgumentException("notificationTime must be on the hour");
+    }
+  }
+}
