@@ -1,3 +1,5 @@
 package com.banban.ddeulgak.user.application.port.in;
 
-public record RegisterUserResult(Long userId) {}
+import java.util.UUID;
+
+public record RegisterUserResult(UUID userId) {}

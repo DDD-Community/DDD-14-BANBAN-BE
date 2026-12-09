@@ -11,6 +11,7 @@ import com.banban.ddeulgak.auth.application.port.out.SocialTokenVerifier;
 import com.banban.ddeulgak.common.domain.exception.BusinessException;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserUseCase;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +38,7 @@ class RegisterService implements RegisterUseCase {
           "A user is already registered with this " + provider + " account");
     }
 
-    Long userId =
+    UUID userId =
         registerUserUseCase
             .register(
                 new RegisterUserCommand(

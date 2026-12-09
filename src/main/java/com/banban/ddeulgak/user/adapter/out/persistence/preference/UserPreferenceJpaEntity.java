@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalTime;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -22,7 +23,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 @AllArgsConstructor
 class UserPreferenceJpaEntity {
 
-  @Id private Long userId;
+  @Id private UUID userId;
 
   @Enumerated(EnumType.STRING)
   private InterestCategory interestCategory;

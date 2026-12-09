@@ -30,4 +30,13 @@ class RegisterUserServiceTest {
             new UserPreference(
                 result.userId(), InterestCategory.FOOD, IdeaType.MEME_TREND, LocalTime.of(21, 0)));
   }
+
+  @Test
+  void issuesTimeOrderedUserId() {
+    var result =
+        registerUserUseCase.register(
+            new RegisterUserCommand("FOOD", "MEME_TREND", LocalTime.of(21, 0)));
+
+    assertThat(result.userId().version()).isEqualTo(7);
+  }
 }

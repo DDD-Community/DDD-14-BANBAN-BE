@@ -6,8 +6,9 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Objects;
+import java.util.UUID;
 
-public record RefreshToken(Long userId, String tokenHash, Instant expiresAt) {
+public record RefreshToken(UUID userId, String tokenHash, Instant expiresAt) {
 
   public RefreshToken {
     Objects.requireNonNull(userId);

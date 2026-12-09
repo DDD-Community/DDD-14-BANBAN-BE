@@ -3,6 +3,7 @@ package com.banban.ddeulgak.user.adapter.out.persistence.preference;
 import com.banban.ddeulgak.user.application.domain.UserPreference;
 import com.banban.ddeulgak.user.application.port.out.UserPreferenceRepository;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -18,7 +19,7 @@ class UserPreferencePersistenceAdapter implements UserPreferenceRepository {
   }
 
   @Override
-  public Optional<UserPreference> findByUserId(Long userId) {
+  public Optional<UserPreference> findByUserId(UUID userId) {
     return userPreferenceJpaRepository.findById(userId).map(this::toDomain);
   }
 

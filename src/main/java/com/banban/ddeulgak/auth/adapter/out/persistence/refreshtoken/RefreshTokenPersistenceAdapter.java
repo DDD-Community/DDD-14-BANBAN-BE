@@ -4,6 +4,7 @@ import com.banban.ddeulgak.auth.application.domain.RefreshToken;
 import com.banban.ddeulgak.auth.application.port.out.RefreshTokenRepository;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -33,7 +34,7 @@ class RefreshTokenPersistenceAdapter implements RefreshTokenRepository {
   }
 
   @Override
-  public void revokeAllByUserId(Long userId, Instant now) {
+  public void revokeAllByUserId(UUID userId, Instant now) {
     refreshTokenJpaRepository.revokeAllByUserId(userId, now);
   }
 }

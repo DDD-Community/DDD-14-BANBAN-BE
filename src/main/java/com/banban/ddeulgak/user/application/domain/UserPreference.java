@@ -2,9 +2,10 @@ package com.banban.ddeulgak.user.application.domain;
 
 import java.time.LocalTime;
 import java.util.Objects;
+import java.util.UUID;
 
 public record UserPreference(
-    Long userId, InterestCategory interestCategory, IdeaType ideaType, LocalTime notificationTime) {
+    UUID userId, InterestCategory interestCategory, IdeaType ideaType, LocalTime notificationTime) {
 
   public UserPreference {
     Objects.requireNonNull(userId);

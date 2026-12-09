@@ -5,6 +5,7 @@ import com.banban.ddeulgak.common.config.JwtProperties;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import javax.crypto.SecretKey;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -26,7 +27,7 @@ class JwtAccessTokenIssuer implements AccessTokenIssuer {
   }
 
   @Override
-  public String issue(Long userId) {
+  public String issue(UUID userId) {
     Instant now = Instant.now();
     JwtClaimsSet claims =
         JwtClaimsSet.builder()

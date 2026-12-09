@@ -4,15 +4,15 @@ import com.banban.ddeulgak.auth.application.domain.SocialProvider;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UuidGenerator;
 
 @Entity
 @Table(name = "social_accounts")
@@ -21,10 +21,10 @@ import org.hibernate.annotations.CreationTimestamp;
 class SocialAccountJpaEntity {
 
   @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
-  private Long id;
+  @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
+  private UUID id;
 
-  private Long userId;
+  private UUID userId;
 
   @Enumerated(EnumType.STRING)
   private SocialProvider provider;
@@ -33,7 +33,7 @@ class SocialAccountJpaEntity {
 
   @CreationTimestamp private Instant createdAt;
 
-  SocialAccountJpaEntity(Long userId, SocialProvider provider, String providerUserId) {
+  SocialAccountJpaEntity(UUID userId, SocialProvider provider, String providerUserId) {
     this.userId = userId;
     this.provider = provider;
     this.providerUserId = providerUserId;

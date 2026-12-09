@@ -8,6 +8,7 @@ import com.banban.ddeulgak.common.config.JwtProperties;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +22,7 @@ class TokenPairIssuer {
   private final RefreshTokenRepository refreshTokenRepository;
   private final JwtProperties jwtProperties;
 
-  AuthTokenResult issue(Long userId) {
+  AuthTokenResult issue(UUID userId) {
     byte[] bytes = new byte[32];
     RANDOM.nextBytes(bytes);
     String rawRefreshToken = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);

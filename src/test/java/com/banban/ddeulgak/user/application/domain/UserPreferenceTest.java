@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalTime;
+import java.util.UUID;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -23,6 +24,7 @@ class UserPreferenceTest {
   }
 
   private static UserPreference preferenceAt(LocalTime time) {
-    return new UserPreference(1L, InterestCategory.DEV_AI, IdeaType.PRACTICAL_TOOL, time);
+    return new UserPreference(
+        UUID.randomUUID(), InterestCategory.DEV_AI, IdeaType.PRACTICAL_TOOL, time);
   }
 }

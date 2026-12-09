@@ -1,6 +1,8 @@
 package com.banban.ddeulgak.auth.application.port.out;
 
+import java.util.UUID;
+
 public interface AccessTokenIssuer {
 
-  String issue(Long userId);
+  String issue(UUID userId);
 }

@@ -23,7 +23,7 @@ class SocialAccountPersistenceAdapterTest {
 
   @Test
   void savingDuplicateSocialAccountThrowsAlreadyRegistered() {
-    Long userId =
+    UUID userId =
         registerUserUseCase
             .register(new RegisterUserCommand("FOOD", "MEME_TREND", LocalTime.of(9, 0)))
             .userId();

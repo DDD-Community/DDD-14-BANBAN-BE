@@ -3,6 +3,7 @@ package com.banban.ddeulgak.auth.application.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class RefreshTokenTest {
@@ -26,6 +27,6 @@ class RefreshTokenTest {
   }
 
   private static RefreshToken token() {
-    return new RefreshToken(1L, "hash", EXPIRES_AT);
+    return new RefreshToken(UUID.randomUUID(), "hash", EXPIRES_AT);
   }
 }
