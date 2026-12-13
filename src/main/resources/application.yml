@@ -17,6 +17,11 @@ jwt:
   access-token-ttl: 30m
   refresh-token-ttl: 14d
 
+cors:
+  allowed-origins:
+    - capacitor://localhost
+    - https://localhost
+
 oauth:
   kakao:
     client-id: ${KAKAO_CLIENT_ID}
