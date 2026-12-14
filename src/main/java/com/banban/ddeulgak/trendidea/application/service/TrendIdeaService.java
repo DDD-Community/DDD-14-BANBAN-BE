@@ -5,6 +5,7 @@ import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Category;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Source;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Trend;
 import com.banban.ddeulgak.trendidea.application.port.in.CollectTrendIdeas;
+import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNews;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas;
 import com.banban.ddeulgak.trendidea.application.port.out.NaverEvidence;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer;
@@ -121,7 +122,12 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
 
     List<Analysis> rankings = analyzer.analyze(category, List.copyOf(evidence.values()));
     if (rankings == null || rankings.size() != candidates.size()) {
-      throw new IllegalStateException("GPT must rank all candidates");
+      throw new IllegalStateException(
+          "GPT rankings count mismatch (expected "
+              + candidates.size()
+              + ", received "
+              + (rankings == null ? 0 : rankings.size())
+              + ")");
     }
     Set<Integer> ranks = new HashSet<>();
     Set<String> keywords = new HashSet<>();
@@ -156,10 +162,32 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
                 analysis.idea(),
                 analysis.targetCustomer(),
                 analysis.coreFeatures(),
-                verifiedSources));
+                verifiedSources,
+                cardNews(analysis)));
       }
     }
     return cards.stream().sorted(Comparator.comparingInt(Card::rank)).toList();
+  }
+
+  private CardNews cardNews(Analysis analysis) {
+    CardNews news = analysis.cardNews();
+    if (news == null || news.idea() == null) {
+      return news;
+    }
+    var idea = news.idea();
+    List<Integer> sourceIds = analysis.sourceIds().stream().distinct().toList();
+    if (!analysis.keyword().equals(idea.keyword())
+        || idea.picks() == null
+        || idea.picks().size() > 3
+        || new HashSet<>(idea.picks()).size() != idea.picks().size()
+        || !sourceIds.containsAll(idea.picks())) {
+      throw new IllegalStateException("GPT returned invalid card news citations");
+    }
+    // API picks are 1-based positions in the saved card's sources array.
+    return new CardNews(
+        news.title(),
+        news.slides(),
+        idea.withPicks(idea.picks().stream().map(id -> sourceIds.indexOf(id) + 1).toList()));
   }
 
   private List<TrendIdeas.Citation> verifiedSources(Analysis analysis, TrendEvidence candidate) {

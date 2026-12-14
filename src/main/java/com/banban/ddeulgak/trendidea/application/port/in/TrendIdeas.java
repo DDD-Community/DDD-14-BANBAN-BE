@@ -25,7 +25,8 @@ public interface TrendIdeas {
       String idea,
       String targetCustomer,
       List<String> coreFeatures,
-      List<Citation> sources) {}
+      List<Citation> sources,
+      GenerateCardNews.CardNews cardNews) {}
 
   record Interest(LocalDate date, double ratio) {}
 

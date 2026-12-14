@@ -111,6 +111,6 @@ class TrendIdeaServiceTest {
 
   private Analysis analysis(int rank, String keyword, int sourceId) {
     return new Analysis(
-        rank, keyword, "배경", "반응", "불편", "아이디어", "고객", List.of("기능"), List.of(sourceId));
+        rank, keyword, "배경", "반응", "불편", "아이디어", "고객", List.of("기능"), List.of(sourceId), null);
   }
 }

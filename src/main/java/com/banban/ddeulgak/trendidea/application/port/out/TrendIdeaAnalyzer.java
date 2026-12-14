@@ -2,6 +2,7 @@ package com.banban.ddeulgak.trendidea.application.port.out;
 
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Category;
+import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNews;
 import java.util.List;
 
 public interface TrendIdeaAnalyzer {
@@ -16,5 +17,6 @@ public interface TrendIdeaAnalyzer {
       String idea,
       String targetCustomer,
       List<String> coreFeatures,
-      List<Integer> sourceIds) {}
+      List<Integer> sourceIds,
+      CardNews cardNews) {}
 }

@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -15,6 +16,10 @@ import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Interest;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Source;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Trend;
 import com.banban.ddeulgak.trendidea.application.port.in.CollectTrendIdeas;
+import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNews;
+import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNewsIdea;
+import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.Feature;
+import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.Slide;
 import com.banban.ddeulgak.trendidea.application.port.out.NaverEvidence;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.Analysis;
@@ -25,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -52,7 +58,40 @@ class TrendIdeasIntegrationTest {
     when(gpt.analyze(any(), any()))
         .thenReturn(
             List.of(
-                new Analysis(1, "갤럭시", "배경", "반응", "불편", "아이디어", "고객", List.of("기능"), List.of(1))),
+                new Analysis(
+                    1,
+                    "갤럭시",
+                    "배경",
+                    "반응",
+                    "불편",
+                    "아이디어",
+                    "고객",
+                    List.of("기능"),
+                    List.of(1),
+                    new CardNews(
+                        "갤럭시 트렌드",
+                        List.of(
+                            new Slide("배경", "본문"), new Slide("문제", "본문"), new Slide("아이디어", "본문")),
+                        new CardNewsIdea(
+                            "갤럭시",
+                            "trend_general",
+                            "신제품 소식",
+                            "갤럭시,",
+                            "모아볼까?",
+                            "신제품 알림",
+                            "공식 소식을 모아봐요",
+                            "소식이 퍼지면서",
+                            "검색이 느는 중",
+                            "정보 확인부터",
+                            "“공식 발표는?”",
+                            List.of(1),
+                            "알림부터",
+                            "교체를 고민하는 사람",
+                            List.of(
+                                new Feature("알림", "알림 받기"),
+                                new Feature("비교", "출처 비교"),
+                                new Feature("모아보기", "발표 모아보기")),
+                            1)))),
             List.of());
 
     collector.collect(date);
@@ -70,6 +109,46 @@ class TrendIdeasIntegrationTest {
     mvc.perform(get("/api/v1/trend-ideas").param("categoryId", "999").with(jwt()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.cards").isEmpty());
+    String cardNewsPath = "/api/v1/trend-ideas/card-news";
+    mvc.perform(
+            post(cardNewsPath)
+                .with(jwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"categoryId":18,"date":"2026-12-06","rank":2}
+                    """))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            post(cardNewsPath)
+                .with(jwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"categoryId":18,"date":"2026-12-06","rank":1}
+                    """))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.title").value("갤럭시 트렌드"))
+        .andExpect(jsonPath("$.categoryId").value(18))
+        .andExpect(jsonPath("$.date").value("2026-12-06"))
+        .andExpect(jsonPath("$.card.keyword").value("갤럭시"))
+        .andExpect(jsonPath("$.card.searchVolume").value(2000))
+        .andExpect(jsonPath("$.card.aiAnalysis.rank").value(1))
+        .andExpect(jsonPath("$.card.sources[0].url").value("https://example.com/galaxy"))
+        .andExpect(jsonPath("$.slides[2].heading").value("아이디어"));
+    mvc.perform(get(cardNewsPath).param("categoryId", "18").with(jwt()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.cards[0].rank").value(1))
+        .andExpect(jsonPath("$.cards[0].imageKey").value("trend_general"));
+    mvc.perform(
+            get(cardNewsPath + "/detail")
+                .param("categoryId", "18")
+                .param("date", date.toString())
+                .param("rank", "1")
+                .with(jwt()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.ideas[0].main_text1").value("갤럭시,"))
+        .andExpect(jsonPath("$.ideas[0].picks[0]").value(1));
     verifyNoInteractions(serpApi, naver, gpt);
   }
 }
