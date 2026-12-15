@@ -5,15 +5,12 @@ import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNewsIdea;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.Listing;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.Slide;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,7 +24,12 @@ class CardNewsController {
   }
 
   @GetMapping("/api/v1/trend-ideas/card-news")
-  Listing list(@RequestParam("categoryId") int categoryId) {
+  @Operation(
+      summary = "카드뉴스 목록 조회",
+      description = "선택한 카테고리의 최신 저장 카드 요약을 순위순으로 최대 3개 반환합니다. 저장 결과가 없으면 빈 목록을 반환합니다.")
+  Listing list(
+      @Parameter(description = "카테고리 ID", example = "18") @RequestParam("categoryId")
+          int categoryId) {
     if (categoryId < 1) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "categoryId must be positive");
     }
@@ -35,22 +37,23 @@ class CardNewsController {
   }
 
   @GetMapping("/api/v1/trend-ideas/card-news/detail")
+  @Operation(
+      summary = "카드뉴스 상세 조회",
+      description =
+          "목록에서 받은 카테고리 ID, 기준일, 순위로 저장된 카드 한 건을 조회합니다. 원본 트렌드 카드와 카드뉴스 문구를 반환하며, 조회 시 GPT를 호출하지 않습니다.")
   Response detail(
-      @RequestParam("categoryId") int categoryId,
-      @RequestParam("date") LocalDate date,
-      @RequestParam("rank") int rank) {
+      @Parameter(description = "목록 응답의 카테고리 ID", example = "18") @RequestParam("categoryId")
+          int categoryId,
+      @Parameter(description = "목록 응답의 배치 기준일(KST)", example = "2026-12-15") @RequestParam("date")
+          LocalDate date,
+      @Parameter(description = "선택한 카드의 순위", example = "1") @RequestParam("rank") int rank) {
     if (categoryId < 1 || rank < 1) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "categoryId and rank must be positive");
     }
-    return find(new Request(categoryId, date, rank));
-  }
-
-  @PostMapping("/api/v1/trend-ideas/card-news")
-  Response find(@Valid @RequestBody Request request) {
     var result =
         cardNews
-            .find(request.categoryId(), request.date(), request.rank())
+            .find(categoryId, date, rank)
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trend idea not found"));
     return new Response(
@@ -71,6 +74,4 @@ class CardNewsController {
       String title,
       List<Slide> slides,
       List<CardNewsIdea> ideas) {}
-
-  record Request(@Positive int categoryId, @NotNull LocalDate date, @Positive int rank) {}
 }

@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -110,23 +109,20 @@ class TrendIdeasIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.cards").isEmpty());
     String cardNewsPath = "/api/v1/trend-ideas/card-news";
+    mvc.perform(post(cardNewsPath).with(jwt())).andExpect(status().isMethodNotAllowed());
     mvc.perform(
-            post(cardNewsPath)
-                .with(jwt())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    """
-                    {"categoryId":18,"date":"2026-12-06","rank":2}
-                    """))
+            get(cardNewsPath + "/detail")
+                .param("categoryId", "18")
+                .param("date", date.toString())
+                .param("rank", "2")
+                .with(jwt()))
         .andExpect(status().isNotFound());
     mvc.perform(
-            post(cardNewsPath)
-                .with(jwt())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    """
-                    {"categoryId":18,"date":"2026-12-06","rank":1}
-                    """))
+            get(cardNewsPath + "/detail")
+                .param("categoryId", "18")
+                .param("date", date.toString())
+                .param("rank", "1")
+                .with(jwt()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.title").value("갤럭시 트렌드"))
         .andExpect(jsonPath("$.categoryId").value(18))
@@ -135,20 +131,13 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.card.searchVolume").value(2000))
         .andExpect(jsonPath("$.card.aiAnalysis.rank").value(1))
         .andExpect(jsonPath("$.card.sources[0].url").value("https://example.com/galaxy"))
-        .andExpect(jsonPath("$.slides[2].heading").value("아이디어"));
+        .andExpect(jsonPath("$.slides[2].heading").value("아이디어"))
+        .andExpect(jsonPath("$.ideas[0].main_text1").value("갤럭시,"))
+        .andExpect(jsonPath("$.ideas[0].picks[0]").value(1));
     mvc.perform(get(cardNewsPath).param("categoryId", "18").with(jwt()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.cards[0].rank").value(1))
         .andExpect(jsonPath("$.cards[0].imageKey").value("trend_general"));
-    mvc.perform(
-            get(cardNewsPath + "/detail")
-                .param("categoryId", "18")
-                .param("date", date.toString())
-                .param("rank", "1")
-                .with(jwt()))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.ideas[0].main_text1").value("갤럭시,"))
-        .andExpect(jsonPath("$.ideas[0].picks[0]").value(1));
     mvc.perform(get("/api/v1/trend-ideas/popular-keywords").with(jwt()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.date").value(date.plusDays(1).toString()))
@@ -156,6 +145,11 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.categories[0].categoryId").value(18))
         .andExpect(jsonPath("$.categories[0].keywords[0]").value("갤럭시"))
         .andExpect(jsonPath("$.categories[1].keywords").isEmpty());
+    mvc.perform(get("/v3/api-docs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.paths['" + cardNewsPath + "'].get.description").isNotEmpty())
+        .andExpect(jsonPath("$.paths['" + cardNewsPath + "/detail'].get.description").isNotEmpty())
+        .andExpect(jsonPath("$.paths['" + cardNewsPath + "'].post").doesNotExist());
     verifyNoInteractions(serpApi, naver, gpt);
   }
 }
