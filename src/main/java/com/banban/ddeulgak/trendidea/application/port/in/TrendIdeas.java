@@ -8,6 +8,12 @@ import java.util.Optional;
 public interface TrendIdeas {
   Response latest(int categoryId);
 
+  PopularKeywords popularKeywords();
+
+  record PopularKeywords(LocalDate date, List<CategoryKeywords> categories) {}
+
+  record CategoryKeywords(int categoryId, List<String> keywords) {}
+
   Optional<Response> find(int categoryId, LocalDate date);
 
   record Response(int categoryId, String categoryName, LocalDate date, List<Card> cards) {}

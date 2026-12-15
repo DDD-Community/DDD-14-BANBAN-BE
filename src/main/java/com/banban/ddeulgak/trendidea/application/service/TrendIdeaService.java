@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 @Service
 class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
   private static final Logger log = LoggerFactory.getLogger(TrendIdeaService.class);
+  private static final List<Integer> SUPPORTED_CATEGORY_IDS = List.of(18, 6, 2, 17, 4, 5);
   private static final Comparator<Trend> PRIORITY =
       Comparator.comparingLong(Trend::searchVolume)
           .thenComparingLong(Trend::increasePercentage)
@@ -65,6 +66,20 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
   }
 
   @Override
+  public PopularKeywords popularKeywords() {
+    return store.latestPopularKeywords().orElseGet(() -> popularKeywords(null, Map.of()));
+  }
+
+  private PopularKeywords popularKeywords(LocalDate date, Map<Integer, Map<String, Trend>> groups) {
+    return new PopularKeywords(
+        date,
+        SUPPORTED_CATEGORY_IDS.stream()
+            .map(id ->
+                new CategoryKeywords(id, List.copyOf(groups.getOrDefault(id, Map.of()).keySet())))
+            .toList());
+  }
+
+  @Override
   public void collect(LocalDate date) {
     if (!store.claim(date)) {
       return;
@@ -73,6 +88,9 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     Map<Integer, Map<String, Trend>> groups = new HashMap<>();
     for (Trend trend : trending.koreanTrends().stream().sorted(PRIORITY).toList()) {
       for (Category category : trend.categories()) {
+        if (!SUPPORTED_CATEGORY_IDS.contains(category.id())) {
+          continue;
+        }
         categories.putIfAbsent(category.id(), category);
         Map<String, Trend> group =
             groups.computeIfAbsent(category.id(), id -> new LinkedHashMap<>());
@@ -81,6 +99,8 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
         }
       }
     }
+
+    store.savePopularKeywords(popularKeywords(date, groups));
 
     Map<String, List<Source>> sources = new HashMap<>();
     for (Category category : categories.values()) {

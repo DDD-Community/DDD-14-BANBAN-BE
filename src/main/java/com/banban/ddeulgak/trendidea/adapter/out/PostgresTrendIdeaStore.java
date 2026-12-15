@@ -1,5 +1,6 @@
 package com.banban.ddeulgak.trendidea.adapter.out;
 
+import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.PopularKeywords;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Response;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaStore;
 import java.time.LocalDate;
@@ -40,6 +41,30 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
         response.categoryId(),
         response.date(),
         json.writeValueAsString(response));
+  }
+
+  @Override
+  public void savePopularKeywords(PopularKeywords keywords) {
+    jdbc.update(
+        """
+        INSERT INTO trend_keyword_snapshot (run_date, payload)
+        VALUES (?, CAST(? AS jsonb))
+        ON CONFLICT (run_date) DO UPDATE SET payload = EXCLUDED.payload
+        """,
+        keywords.date(),
+        json.writeValueAsString(keywords));
+  }
+
+  @Override
+  public Optional<PopularKeywords> latestPopularKeywords() {
+    return jdbc
+        .query(
+            """
+            SELECT payload FROM trend_keyword_snapshot ORDER BY run_date DESC LIMIT 1
+            """,
+            (result, row) -> json.readValue(result.getString("payload"), PopularKeywords.class))
+        .stream()
+        .findFirst();
   }
 
   @Override

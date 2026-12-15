@@ -29,7 +29,7 @@ import org.mockito.ArgumentCaptor;
 class TrendIdeaServiceTest {
   private static final LocalDate DATE = LocalDate.of(2026, 12, 6);
   private static final Category TECH = new Category(18, "Technology");
-  private static final Category SCIENCE = new Category(16, "Science");
+  private static final Category GAMES = new Category(6, "Games");
   private static final Source SOURCE = new Source("news", "제목", "발췌문", "https://example.com/news");
   private final TrendingSearches serpApi = mock(TrendingSearches.class);
   private final NaverEvidence naver = mock(NaverEvidence.class);
@@ -49,7 +49,7 @@ class TrendIdeaServiceTest {
                         index,
                         100,
                         Instant.EPOCH,
-                        index == 6 ? List.of(TECH, SCIENCE) : List.of(TECH)))
+                        index == 6 ? List.of(TECH, GAMES) : List.of(TECH)))
                 .toList());
     when(naver.sources(any())).thenReturn(List.of(SOURCE));
     when(naver.interest(any(), any())).thenReturn(Map.of());
@@ -61,7 +61,7 @@ class TrendIdeaServiceTest {
                 analysis(4, "키워드4", 1),
                 analysis(3, "키워드3", 1),
                 analysis(2, "키워드2", 1)));
-    when(gpt.analyze(eq(SCIENCE), any())).thenReturn(List.of(analysis(1, "키워드6", 1)));
+    when(gpt.analyze(eq(GAMES), any())).thenReturn(List.of(analysis(1, "키워드6", 1)));
 
     service.collect(DATE);
     service.collect(DATE);
@@ -87,17 +87,30 @@ class TrendIdeaServiceTest {
   void rejectsInventedSourceIdsAndContinuesWithOtherCategories() {
     when(store.claim(DATE)).thenReturn(true);
     when(serpApi.koreanTrends())
-        .thenReturn(List.of(new Trend("수학자", 100, 10, Instant.EPOCH, List.of(TECH, SCIENCE))));
+        .thenReturn(List.of(new Trend("수학자", 100, 10, Instant.EPOCH, List.of(TECH, GAMES))));
     when(naver.interest(any(), any())).thenReturn(Map.of());
     when(naver.sources("수학자")).thenReturn(List.of(SOURCE));
     when(gpt.analyze(eq(TECH), any())).thenReturn(List.of(analysis(1, "수학자", 2)));
-    when(gpt.analyze(eq(SCIENCE), any())).thenReturn(List.of(analysis(1, "수학자", 1)));
+    when(gpt.analyze(eq(GAMES), any())).thenReturn(List.of(analysis(1, "수학자", 1)));
 
     service.collect(DATE);
 
     var snapshot = ArgumentCaptor.forClass(Response.class);
     verify(store).save(snapshot.capture());
-    assertThat(snapshot.getValue().categoryId()).isEqualTo(SCIENCE.id());
+    assertThat(snapshot.getValue().categoryId()).isEqualTo(GAMES.id());
+  }
+
+  @Test
+  void skipsEvidenceAndAnalysisForUnsupportedCategories() {
+    var science = new Category(15, "Science");
+    when(store.claim(DATE)).thenReturn(true);
+    when(serpApi.koreanTrends())
+        .thenReturn(List.of(new Trend("수학자", 100, 10, Instant.EPOCH, List.of(science))));
+
+    service.collect(DATE);
+
+    verifyNoInteractions(naver, gpt);
+    verify(store, org.mockito.Mockito.never()).save(any());
   }
 
   @Test

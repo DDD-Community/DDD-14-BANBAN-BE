@@ -1,5 +1,6 @@
 package com.banban.ddeulgak.trendidea.application.port.out;
 
+import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.PopularKeywords;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Response;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -8,6 +9,10 @@ public interface TrendIdeaStore {
   boolean claim(LocalDate date);
 
   void save(Response response);
+
+  void savePopularKeywords(PopularKeywords keywords);
+
+  Optional<PopularKeywords> latestPopularKeywords();
 
   Optional<Response> latest(int categoryId);
 

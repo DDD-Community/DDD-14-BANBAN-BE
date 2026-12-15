@@ -4,6 +4,7 @@ import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Card;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Citation;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Interest;
+import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.PopularKeywords;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -32,6 +33,11 @@ class TrendIdeaController {
         result.categoryName(),
         result.date(),
         result.cards().stream().map(CardResponse::from).toList());
+  }
+
+  @GetMapping("/api/v1/trend-ideas/popular-keywords")
+  PopularKeywords popularKeywords() {
+    return trendIdeas.popularKeywords();
   }
 
   record TrendIdeasResponse(

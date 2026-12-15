@@ -149,6 +149,13 @@ class TrendIdeasIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.ideas[0].main_text1").value("갤럭시,"))
         .andExpect(jsonPath("$.ideas[0].picks[0]").value(1));
+    mvc.perform(get("/api/v1/trend-ideas/popular-keywords").with(jwt()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.date").value(date.plusDays(1).toString()))
+        .andExpect(jsonPath("$.categories.length()").value(6))
+        .andExpect(jsonPath("$.categories[0].categoryId").value(18))
+        .andExpect(jsonPath("$.categories[0].keywords[0]").value("갤럭시"))
+        .andExpect(jsonPath("$.categories[1].keywords").isEmpty());
     verifyNoInteractions(serpApi, naver, gpt);
   }
 }
