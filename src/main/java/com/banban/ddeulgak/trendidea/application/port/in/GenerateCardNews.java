@@ -14,11 +14,13 @@ public interface GenerateCardNews {
       String categoryName,
       LocalDate date,
       TrendIdeas.Card card,
-      CardNews cardNews) {}
+      CardNews cardNews,
+      String imageUrl) {}
 
   record Listing(int categoryId, String categoryName, LocalDate date, List<Summary> cards) {}
 
-  record Summary(int rank, String keyword, String title, String imageKey, String hook) {}
+  record Summary(
+      int rank, String keyword, String title, String imageKey, String imageUrl, String hook) {}
 
   record CardNews(String title, List<Slide> slides, CardNewsIdea idea) {}
 
@@ -41,9 +43,17 @@ public interface GenerateCardNews {
       int weekends) {
 
     public CardNewsIdea withPicks(List<Integer> picks) {
+      return withImageAndPicks(image_key, picks);
+    }
+
+    public CardNewsIdea withImageKey(String imageKey) {
+      return withImageAndPicks(imageKey, picks);
+    }
+
+    private CardNewsIdea withImageAndPicks(String imageKey, List<Integer> picks) {
       return new CardNewsIdea(
           keyword,
-          image_key,
+          imageKey,
           hook,
           main_text1,
           main_text2,

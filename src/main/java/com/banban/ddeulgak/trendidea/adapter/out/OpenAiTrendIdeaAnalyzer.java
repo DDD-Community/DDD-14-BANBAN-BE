@@ -1,5 +1,6 @@
 package com.banban.ddeulgak.trendidea.adapter.out;
 
+import com.banban.ddeulgak.trendidea.application.domain.TrendCategory;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Category;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Source;
@@ -64,7 +65,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       - 모든 카테고리에서 같은 칸 사용, 빈 문자열 없이 채움
       - 공백과 따옴표를 글자 수에 포함하고 강조 표시 **는 제외
       - keyword: 검색어 원문 유지
-      - image_key: 제공된 기본 이미지 키 trend_general 사용
+      - image_key: 제공된 입력의 imageKey 값을 그대로 사용
       - hook: 18자 이하, 제목 위에서 불편이 생기는 상황 제시
       - main_text1: 10자 이하, 소재나 문제를 짚고 쉼표로 끝맺음
       - main_text2: 10자 이하, 사용자가 써볼 구체적인 해결 기능을 제안하고 물음표로 끝맺음
@@ -109,14 +110,17 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
 
   @Override
   public List<Analysis> analyze(Category category, List<TrendEvidence> candidates) {
+    String imageKey = TrendCategory.find(category.id()).orElseThrow().name();
     String input =
         json.writeValueAsString(
             Map.of(
                 "category",
                 category,
+                "imageKey",
+                imageKey,
                 "candidates",
                 candidates.stream().map(this::candidatePayload).toList()));
-    String content = openAi.complete(PROMPT, input, responseFormat(candidates));
+    String content = openAi.complete(PROMPT, input, responseFormat(candidates, imageKey));
     try {
       List<Analysis> rankings = new ArrayList<>();
       for (JsonNode row : TrendHttp.array(json.readTree(content), "rankings", "OpenAI")) {
@@ -151,7 +155,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
     return value == null || value.isBlank();
   }
 
-  private Map<String, Object> responseFormat(List<TrendEvidence> candidates) {
+  private Map<String, Object> responseFormat(List<TrendEvidence> candidates, String imageKey) {
     int count = candidates.size();
     var text = Map.of("type", "string");
     var keyword =
@@ -177,7 +181,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       ideaFields.put(field, text);
     }
     ideaFields.put("keyword", keyword);
-    ideaFields.put("image_key", Map.of("type", "string", "enum", List.of("trend_general")));
+    ideaFields.put("image_key", Map.of("type", "string", "enum", List.of(imageKey)));
     ideaFields.put(
         "picks",
         Map.of("type", "array", "maxItems", 3, "items", Map.of("type", "integer", "minimum", 1)));

@@ -1,5 +1,6 @@
 package com.banban.ddeulgak.trendidea.application.service;
 
+import com.banban.ddeulgak.trendidea.application.domain.TrendCategory;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas;
 import java.time.LocalDate;
@@ -18,6 +19,9 @@ class CardNewsService implements GenerateCardNews {
   @Override
   public Listing list(int categoryId) {
     var snapshot = trends.latest(categoryId);
+    var category = TrendCategory.find(categoryId);
+    String imageKey = category.map(TrendCategory::name).orElse(null);
+    String imageUrl = category.map(TrendCategory::imageUrl).orElse(null);
     var cards =
         snapshot.cards().stream()
             .map(card -> {
@@ -27,7 +31,8 @@ class CardNewsService implements GenerateCardNews {
                   card.rank(),
                   card.keyword(),
                   news.title(),
-                  idea == null ? null : idea.image_key(),
+                  imageKey,
+                  imageUrl,
                   idea == null ? null : idea.hook());
             })
             .toList();
@@ -36,6 +41,7 @@ class CardNewsService implements GenerateCardNews {
 
   @Override
   public Optional<Result> find(int categoryId, LocalDate date, int rank) {
+    var category = TrendCategory.find(categoryId);
     return trends
         .find(categoryId, date)
         .flatMap(snapshot ->
@@ -48,7 +54,15 @@ class CardNewsService implements GenerateCardNews {
                         snapshot.categoryName(),
                         snapshot.date(),
                         card,
-                        cardNews(card))));
+                        cardNews(card, category.map(TrendCategory::name).orElse(null)),
+                        category.map(TrendCategory::imageUrl).orElse(null))));
+  }
+
+  private CardNews cardNews(TrendIdeas.Card card, String imageKey) {
+    CardNews news = cardNews(card);
+    return news.idea() == null
+        ? news
+        : new CardNews(news.title(), news.slides(), news.idea().withImageKey(imageKey));
   }
 
   private CardNews cardNews(TrendIdeas.Card card) {

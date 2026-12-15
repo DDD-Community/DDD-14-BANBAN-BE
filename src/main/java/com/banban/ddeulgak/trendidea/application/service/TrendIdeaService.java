@@ -1,5 +1,6 @@
 package com.banban.ddeulgak.trendidea.application.service;
 
+import com.banban.ddeulgak.trendidea.application.domain.TrendCategory;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Category;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Source;
@@ -29,7 +30,7 @@ import org.springframework.stereotype.Service;
 @Service
 class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
   private static final Logger log = LoggerFactory.getLogger(TrendIdeaService.class);
-  private static final List<Integer> SUPPORTED_CATEGORY_IDS = List.of(18, 6, 2, 17, 4, 5);
+  private static final List<Integer> SUPPORTED_CATEGORY_IDS = TrendCategory.ids();
   private static final Comparator<Trend> PRIORITY =
       Comparator.comparingLong(Trend::searchVolume)
           .thenComparingLong(Trend::increasePercentage)

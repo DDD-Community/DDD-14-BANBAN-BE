@@ -108,6 +108,8 @@ class TrendIdeasIntegrationTest {
     mvc.perform(get("/api/v1/trend-ideas").param("categoryId", "999").with(jwt()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.cards").isEmpty());
+    String imageUrl =
+        "https://drive.google.com/file/d/1E5ctxoV8W7rkKPeB8_-yucN5KZGK8ITh/view?usp=drive_link";
     String cardNewsPath = "/api/v1/trend-ideas/card-news";
     mvc.perform(post(cardNewsPath).with(jwt())).andExpect(status().isMethodNotAllowed());
     mvc.perform(
@@ -125,6 +127,7 @@ class TrendIdeasIntegrationTest {
                 .with(jwt()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.title").value("갤럭시 트렌드"))
+        .andExpect(jsonPath("$.imageUrl").value(imageUrl))
         .andExpect(jsonPath("$.categoryId").value(18))
         .andExpect(jsonPath("$.date").value("2026-12-06"))
         .andExpect(jsonPath("$.card.keyword").value("갤럭시"))
@@ -132,12 +135,14 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.card.aiAnalysis.rank").value(1))
         .andExpect(jsonPath("$.card.sources[0].url").value("https://example.com/galaxy"))
         .andExpect(jsonPath("$.slides[2].heading").value("아이디어"))
+        .andExpect(jsonPath("$.ideas[0].image_key").value("DEV_AI"))
         .andExpect(jsonPath("$.ideas[0].main_text1").value("갤럭시,"))
         .andExpect(jsonPath("$.ideas[0].picks[0]").value(1));
     mvc.perform(get(cardNewsPath).param("categoryId", "18").with(jwt()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.cards[0].rank").value(1))
-        .andExpect(jsonPath("$.cards[0].imageKey").value("trend_general"));
+        .andExpect(jsonPath("$.cards[0].imageKey").value("DEV_AI"))
+        .andExpect(jsonPath("$.cards[0].imageUrl").value(imageUrl));
     mvc.perform(get("/api/v1/trend-ideas/popular-keywords").with(jwt()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.date").value(date.plusDays(1).toString()))

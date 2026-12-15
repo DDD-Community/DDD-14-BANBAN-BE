@@ -62,6 +62,7 @@ class CardNewsController {
         result.date(),
         CardResponse.from(result.card()),
         result.cardNews().title(),
+        result.imageUrl(),
         result.cardNews().slides(),
         result.cardNews().idea() == null ? List.of() : List.of(result.cardNews().idea()));
   }
@@ -72,6 +73,7 @@ class CardNewsController {
       LocalDate date,
       CardResponse card,
       String title,
+      String imageUrl,
       List<Slide> slides,
       List<CardNewsIdea> ideas) {}
 }
