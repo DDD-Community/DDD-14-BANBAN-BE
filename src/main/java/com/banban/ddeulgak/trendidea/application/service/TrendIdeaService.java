@@ -20,6 +20,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -197,21 +198,32 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     for (Analysis analysis : rankings) {
       TrendEvidence candidate = evidence.get(analysis.keyword());
       int rank = analysis.rank();
-      if (candidate == null
-          || rank < 1
-          || rank > expectedCount
-          || !ranks.add(rank)
-          || !hasAnalysisText(analysis)) {
-        throw new IllegalStateException("GPT returned an invalid candidate analysis or rank");
+      if (candidate == null) {
+        throw invalidAnalysis(rank, "keyword is missing or does not match an input candidate");
       }
+      if (rank < 1 || rank > expectedCount) {
+        throw invalidAnalysis(rank, "rank is outside 1.." + expectedCount);
+      }
+      if (!ranks.add(rank)) {
+        throw invalidAnalysis(rank, "rank is duplicated");
+      }
+      validateAnalysisText(analysis);
       if (!ideasByKeyword
           .computeIfAbsent(analysis.keyword(), keyword -> new HashSet<>())
           .add(analysis.idea().strip())) {
         throw new IllegalStateException("GPT returned a duplicate idea for the same keyword");
       }
-      List<TrendIdeas.Citation> verifiedSources = verifiedSources(analysis, candidate);
+      List<Integer> sourceIds = verifiedSourceIds(analysis, candidate);
       if (rank <= TrendIdeaAnalyzer.TOP_CARD_COUNT) {
         Trend trend = candidate.trend();
+        CardNews news = cardNews(analysis, candidate, sourceIds);
+        List<TrendIdeas.Citation> citations =
+            sourceIds.stream()
+                .map(id -> candidate.sources().get(id - 1))
+                .map(source ->
+                    new TrendIdeas.Citation(
+                        source.type(), source.title(), source.excerpt(), source.url()))
+                .toList();
         cards.add(
             new Card(
                 rank,
@@ -228,8 +240,8 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
                 analysis.idea(),
                 analysis.targetCustomer(),
                 analysis.coreFeatures(),
-                verifiedSources,
-                cardNews(analysis)));
+                citations,
+                news));
       }
     }
     if (ideasByKeyword.size() != evidence.size()) {
@@ -238,53 +250,85 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     return cards.stream().sorted(Comparator.comparingInt(Card::rank)).toList();
   }
 
-  private CardNews cardNews(Analysis analysis) {
+  private CardNews cardNews(Analysis analysis, TrendEvidence candidate, List<Integer> sourceIds) {
     CardNews news = analysis.cardNews();
     if (news == null || news.idea() == null) {
       return news;
     }
     var idea = news.idea();
-    List<Integer> sourceIds = analysis.sourceIds().stream().distinct().toList();
-    if (!analysis.keyword().equals(idea.keyword())
-        || idea.picks() == null
-        || idea.picks().size() > 3
-        || new HashSet<>(idea.picks()).size() != idea.picks().size()
-        || !sourceIds.containsAll(idea.picks())) {
-      throw new IllegalStateException("GPT returned invalid card news citations");
+    int rank = analysis.rank();
+    if (!analysis.keyword().equals(idea.keyword())) {
+      throw invalidAnalysis(rank, "cardNews.idea.keyword differs from the candidate keyword");
+    }
+    List<Integer> picks = idea.picks();
+    if (picks == null) {
+      throw invalidAnalysis(rank, "cardNews.idea.picks is missing");
+    }
+    if (picks.size() > 3) {
+      throw invalidAnalysis(rank, "cardNews.idea.picks contains more than 3 IDs");
+    }
+    if (new HashSet<>(picks).size() != picks.size()) {
+      throw invalidAnalysis(rank, "cardNews.idea.picks contains duplicate IDs");
+    }
+    if (picks.stream().anyMatch(id -> !isValidSourceId(id, candidate))) {
+      throw invalidAnalysis(
+          rank,
+          "cardNews.idea.picks contains IDs outside the collected sources ("
+              + candidate.sources().size()
+              + " available sources)");
+    }
+    for (int id : picks) {
+      if (!sourceIds.contains(id)) {
+        sourceIds.add(id);
+      }
     }
     // API picks are 1-based positions in the saved card's sources array.
     return new CardNews(
         news.title(),
         news.slides(),
-        idea.withPicks(idea.picks().stream().map(id -> sourceIds.indexOf(id) + 1).toList()));
+        idea.withPicks(picks.stream().map(id -> sourceIds.indexOf(id) + 1).toList()));
   }
 
-  private List<TrendIdeas.Citation> verifiedSources(Analysis analysis, TrendEvidence candidate) {
+  private List<Integer> verifiedSourceIds(Analysis analysis, TrendEvidence candidate) {
     List<Integer> ids = analysis.sourceIds();
-    if (ids == null
-        || ids.stream().anyMatch(id -> id == null || id < 1 || id > candidate.sources().size())) {
-      throw new IllegalStateException("GPT returned unverified or missing source IDs");
+    if (ids == null || ids.stream().anyMatch(id -> !isValidSourceId(id, candidate))) {
+      throw invalidAnalysis(
+          analysis.rank(),
+          "sourceIds is missing or contains an invalid ID ("
+              + candidate.sources().size()
+              + " available sources)");
     }
-    return ids.stream()
-        .distinct()
-        .map(id -> candidate.sources().get(id - 1))
-        .map(source ->
-            new TrendIdeas.Citation(source.type(), source.title(), source.excerpt(), source.url()))
-        .toList();
+    return new ArrayList<>(new LinkedHashSet<>(ids));
   }
 
-  private boolean hasAnalysisText(Analysis analysis) {
-    return hasText(analysis.background())
-        && hasText(analysis.reactions())
-        && hasText(analysis.painPoints())
-        && hasText(analysis.idea())
-        && hasText(analysis.targetCustomer())
-        && analysis.coreFeatures() != null
-        && !analysis.coreFeatures().isEmpty()
-        && analysis.coreFeatures().stream().allMatch(this::hasText);
+  private boolean isValidSourceId(Integer id, TrendEvidence candidate) {
+    return id != null && id >= 1 && id <= candidate.sources().size();
   }
 
-  private boolean hasText(String value) {
-    return value != null && !value.isBlank();
+  private void validateAnalysisText(Analysis analysis) {
+    int rank = analysis.rank();
+    requireText(rank, "background", analysis.background());
+    requireText(rank, "reactions", analysis.reactions());
+    requireText(rank, "painPoints", analysis.painPoints());
+    requireText(rank, "idea", analysis.idea());
+    requireText(rank, "targetCustomer", analysis.targetCustomer());
+    List<String> features = analysis.coreFeatures();
+    if (features == null || features.isEmpty()) {
+      throw invalidAnalysis(rank, "coreFeatures is missing or empty");
+    }
+    for (int index = 0; index < features.size(); index++) {
+      requireText(rank, "coreFeatures[" + index + "]", features.get(index));
+    }
+  }
+
+  private void requireText(int rank, String field, String value) {
+    if (value == null || value.isBlank()) {
+      throw invalidAnalysis(rank, field + " is missing or blank");
+    }
+  }
+
+  private IllegalStateException invalidAnalysis(int rank, String reason) {
+    return new IllegalStateException(
+        "GPT analysis validation failed at rank " + rank + " (" + reason + ")");
   }
 }

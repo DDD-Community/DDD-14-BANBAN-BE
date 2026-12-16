@@ -11,6 +11,8 @@ import static org.mockito.Mockito.when;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Category;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Source;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Trend;
+import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNews;
+import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNewsIdea;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Response;
 import com.banban.ddeulgak.trendidea.application.port.out.NaverEvidence;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer;
@@ -215,6 +217,38 @@ class TrendIdeaServiceTest {
 
     assertThat(service.latest(userId, TECH.id())).isEqualTo(stored);
     verifyNoInteractions(serpApi, naver, gpt);
+  }
+
+  @Test
+  void rejectsAPickAbsentFromTheCollectedSources() {
+    when(store.claim(DATE)).thenReturn(true);
+    when(serpApi.koreanTrends())
+        .thenReturn(List.of(new Trend("보그", 100, 10, Instant.EPOCH, List.of(TECH))));
+    when(naver.interest(any(), any())).thenReturn(Map.of());
+    when(naver.sources("보그")).thenReturn(List.of(SOURCE));
+    var idea = mock(CardNewsIdea.class);
+    when(idea.keyword()).thenReturn("보그");
+    when(idea.picks()).thenReturn(List.of(2));
+    when(gpt.analyze(eq(TECH), any(), any()))
+        .thenReturn(
+            List.of(
+                new Analysis(
+                    1,
+                    "보그",
+                    "배경",
+                    "반응",
+                    "불편",
+                    "아이디어 1",
+                    "고객",
+                    List.of("기능"),
+                    List.of(1),
+                    new CardNews("제목", List.of(), idea)),
+                analysis(2, "보그", 1),
+                analysis(3, "보그", 1)));
+
+    service.collect(DATE);
+
+    verify(store, org.mockito.Mockito.never()).save(any());
   }
 
   private Analysis analysis(int rank, String keyword, int sourceId) {

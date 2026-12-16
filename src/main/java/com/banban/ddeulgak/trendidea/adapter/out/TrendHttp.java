@@ -20,6 +20,7 @@ final class TrendHttp {
   }
 
   static <T> T request(String provider, Supplier<T> call) {
+    long startedAt = System.nanoTime();
     try {
       T response = call.get();
       if (response == null) {
@@ -30,7 +31,14 @@ final class TrendHttp {
       throw new IllegalStateException(provider + " HTTP " + exception.getStatusCode().value());
     } catch (RestClientException exception) {
       throw new IllegalStateException(
-          provider + " request failed (" + exception.getClass().getSimpleName() + ")");
+          provider
+              + " request failed after "
+              + Duration.ofNanos(System.nanoTime() - startedAt).toMillis()
+              + " ms ("
+              + exception.getClass().getSimpleName()
+              + ", root cause "
+              + exception.getMostSpecificCause().getClass().getName()
+              + ")");
     }
   }
 

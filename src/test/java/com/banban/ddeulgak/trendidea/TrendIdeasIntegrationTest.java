@@ -60,7 +60,10 @@ class TrendIdeasIntegrationTest {
     when(naver.interest(any(), any()))
         .thenReturn(Map.of("갤럭시", List.of(new Interest(date.minusDays(1), 100))));
     when(naver.sources("갤럭시"))
-        .thenReturn(List.of(new Source("news", "갤럭시 소식", "발췌문", "https://example.com/galaxy")));
+        .thenReturn(
+            List.of(
+                new Source("news", "갤럭시 소식", "발췌문", "https://example.com/galaxy"),
+                new Source("blog", "갤럭시 반응", "반응", "https://example.com/reaction")));
     UUID toolUser =
         users
             .register(new RegisterUserCommand("DEV_AI", "PRACTICAL_TOOL", LocalTime.NOON, false))
@@ -106,7 +109,7 @@ class TrendIdeasIntegrationTest {
                             "검색이 느는 중",
                             "정보 확인부터",
                             "“공식 발표는?”",
-                            List.of(1),
+                            List.of(2),
                             "알림부터",
                             "교체를 고민하는 사람",
                             List.of(
@@ -184,7 +187,8 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.slides[2].heading").value("아이디어"))
         .andExpect(jsonPath("$.ideas[0].image_key").value("DEV_AI"))
         .andExpect(jsonPath("$.ideas[0].main_text1").value("갤럭시,"))
-        .andExpect(jsonPath("$.ideas[0].picks[0]").value(1));
+        .andExpect(jsonPath("$.ideas[0].picks[0]").value(2))
+        .andExpect(jsonPath("$.card.sources[1].url").value("https://example.com/reaction"));
     mvc.perform(
             get(cardNewsPath)
                 .param("categoryId", "18")

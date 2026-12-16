@@ -49,8 +49,17 @@ class TrendOpenAiClient {
                     .body(JsonNode.class));
     JsonNode choice = response.path("choices").path(0);
     String content = choice.path("message").path("content").asText("");
-    if (!"stop".equals(choice.path("finish_reason").asText()) || content.isBlank()) {
-      throw new IllegalStateException("OpenAI returned an incomplete completion");
+    if (choice.path("message").path("refusal").isString()) {
+      throw new IllegalStateException("OpenAI refused to generate the completion");
+    }
+    String reason = choice.path("finish_reason").asText("missing");
+    if (!"stop".equals(reason) || content.isBlank()) {
+      throw new IllegalStateException(
+          "OpenAI returned an incomplete completion (finish_reason="
+              + reason
+              + ", empty_content="
+              + content.isBlank()
+              + ")");
     }
     return content;
   }
