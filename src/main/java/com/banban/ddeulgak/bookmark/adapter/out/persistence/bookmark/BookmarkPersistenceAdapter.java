@@ -26,6 +26,7 @@ class BookmarkPersistenceAdapter implements BookmarkRepository {
                   bookmark.categoryId(),
                   bookmark.runDate(),
                   bookmark.rank(),
+                  bookmark.ideaType(),
                   bookmark.content())));
     } catch (DataIntegrityViolationException e) {
       throw new BusinessException(
@@ -52,6 +53,7 @@ class BookmarkPersistenceAdapter implements BookmarkRepository {
         entity.getCategoryId(),
         entity.getRunDate(),
         entity.getRank(),
+        entity.getIdeaType(),
         entity.getContent(),
         entity.getCreatedAt());
   }

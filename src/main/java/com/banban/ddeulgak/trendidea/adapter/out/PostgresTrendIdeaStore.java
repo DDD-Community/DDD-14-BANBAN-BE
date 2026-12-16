@@ -34,12 +34,13 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
   public void save(Response response) {
     jdbc.update(
         """
-        INSERT INTO trend_idea_snapshot (category_id, run_date, payload)
-        VALUES (?, ?, CAST(? AS jsonb))
-        ON CONFLICT (category_id, run_date) DO UPDATE SET payload = EXCLUDED.payload
+        INSERT INTO trend_idea_snapshot (category_id, run_date, idea_type, payload)
+        VALUES (?, ?, ?, CAST(? AS jsonb))
+        ON CONFLICT (category_id, run_date, idea_type) DO UPDATE SET payload = EXCLUDED.payload
         """,
         response.categoryId(),
         response.date(),
+        response.ideaType(),
         json.writeValueAsString(response));
   }
 
@@ -68,30 +69,34 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
   }
 
   @Override
-  public Optional<Response> latest(int categoryId) {
+  public Optional<Response> latest(int categoryId, String ideaType) {
     return jdbc
         .query(
             """
             SELECT payload FROM trend_idea_snapshot
-            WHERE category_id = ? ORDER BY run_date DESC LIMIT 1
+            WHERE category_id = ? AND idea_type IN (?, 'LEGACY')
+            ORDER BY (idea_type = 'LEGACY'), run_date DESC LIMIT 1
             """,
             (result, row) -> json.readValue(result.getString("payload"), Response.class),
-            categoryId)
+            categoryId,
+            ideaType)
         .stream()
         .findFirst();
   }
 
   @Override
-  public Optional<Response> find(int categoryId, LocalDate date) {
+  public Optional<Response> find(int categoryId, LocalDate date, String ideaType) {
     return jdbc
         .query(
             """
             SELECT payload FROM trend_idea_snapshot
-            WHERE category_id = ? AND run_date = ?
+            WHERE category_id = ? AND run_date = ? AND idea_type IN (?, 'LEGACY')
+            ORDER BY (idea_type = 'LEGACY') LIMIT 1
             """,
             (result, row) -> json.readValue(result.getString("payload"), Response.class),
             categoryId,
-            date)
+            date,
+            ideaType)
         .stream()
         .findFirst();
   }

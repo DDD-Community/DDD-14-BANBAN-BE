@@ -173,7 +173,7 @@ class BookmarkControllerTest {
         """
         INSERT INTO trend_idea_snapshot (category_id, run_date, payload)
         VALUES (?, ?, CAST(? AS jsonb))
-        ON CONFLICT (category_id, run_date) DO UPDATE SET payload = EXCLUDED.payload
+        ON CONFLICT (category_id, idea_type, run_date) DO UPDATE SET payload = EXCLUDED.payload
         """,
         CATEGORY_ID,
         date,

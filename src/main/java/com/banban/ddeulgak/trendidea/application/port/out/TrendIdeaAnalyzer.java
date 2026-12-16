@@ -3,10 +3,13 @@ package com.banban.ddeulgak.trendidea.application.port.out;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Category;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNews;
+import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.IdeaType;
 import java.util.List;
 
 public interface TrendIdeaAnalyzer {
-  List<Analysis> analyze(Category category, List<TrendEvidence> candidates);
+  int TOP_CARD_COUNT = 3;
+
+  List<Analysis> analyze(Category category, IdeaType ideaType, List<TrendEvidence> candidates);
 
   record Analysis(
       int rank,

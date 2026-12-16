@@ -17,11 +17,14 @@ import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.Analysis;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaStore;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendingSearches;
+import com.banban.ddeulgak.user.application.port.in.GetUserPreferenceUseCase;
+import com.banban.ddeulgak.user.application.port.in.UserPreferenceResult;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -35,7 +38,9 @@ class TrendIdeaServiceTest {
   private final NaverEvidence naver = mock(NaverEvidence.class);
   private final TrendIdeaAnalyzer gpt = mock(TrendIdeaAnalyzer.class);
   private final TrendIdeaStore store = mock(TrendIdeaStore.class);
-  private final TrendIdeaService service = new TrendIdeaService(serpApi, naver, gpt, store);
+  private final GetUserPreferenceUseCase preferences = mock(GetUserPreferenceUseCase.class);
+  private final TrendIdeaService service =
+      new TrendIdeaService(serpApi, naver, gpt, store, preferences);
 
   @Test
   void collectsFivePerCategoryAndStoresOnlyTheTopThreeInGptRankOrder() {
@@ -53,7 +58,7 @@ class TrendIdeaServiceTest {
                 .toList());
     when(naver.sources(any())).thenReturn(List.of(SOURCE));
     when(naver.interest(any(), any())).thenReturn(Map.of());
-    when(gpt.analyze(eq(TECH), any()))
+    when(gpt.analyze(eq(TECH), any(), any()))
         .thenReturn(
             List.of(
                 analysis(5, "키워드6", 1),
@@ -61,7 +66,9 @@ class TrendIdeaServiceTest {
                 analysis(4, "키워드4", 1),
                 analysis(3, "키워드3", 1),
                 analysis(2, "키워드2", 1)));
-    when(gpt.analyze(eq(GAMES), any())).thenReturn(List.of(analysis(1, "키워드6", 1)));
+    when(gpt.analyze(eq(GAMES), any(), any()))
+        .thenReturn(
+            List.of(analysis(1, "키워드6", 1), analysis(2, "키워드6", 1), analysis(3, "키워드6", 1)));
 
     service.collect(DATE);
     service.collect(DATE);
@@ -71,7 +78,7 @@ class TrendIdeaServiceTest {
     verify(naver).interest(List.of("키워드6"), DATE.minusDays(1));
     verify(naver).sources("키워드6");
     var snapshots = ArgumentCaptor.forClass(Response.class);
-    verify(store, org.mockito.Mockito.times(2)).save(snapshots.capture());
+    verify(store, org.mockito.Mockito.times(6)).save(snapshots.capture());
     Response tech =
         snapshots.getAllValues().stream()
             .filter(response -> response.categoryId() == TECH.id())
@@ -81,6 +88,19 @@ class TrendIdeaServiceTest {
         .extracting(card -> card.keyword())
         .containsExactly("키워드5", "키워드2", "키워드3");
     assertThat(tech.cards().getFirst().sources().getFirst().url()).isEqualTo(SOURCE.url());
+    assertThat(
+            snapshots.getAllValues().stream()
+                .filter(snapshot -> snapshot.categoryId() == GAMES.id()))
+        .allSatisfy(snapshot -> {
+          assertThat(snapshot.cards()).extracting(card -> card.rank()).containsExactly(1, 2, 3);
+          assertThat(snapshot.cards())
+              .allSatisfy(card -> {
+                assertThat(card.keyword()).isEqualTo("키워드6");
+                assertThat(card.sources())
+                    .extracting(citation -> citation.url())
+                    .containsExactly(SOURCE.url());
+              });
+        });
   }
 
   @Test
@@ -90,14 +110,16 @@ class TrendIdeaServiceTest {
         .thenReturn(List.of(new Trend("수학자", 100, 10, Instant.EPOCH, List.of(TECH, GAMES))));
     when(naver.interest(any(), any())).thenReturn(Map.of());
     when(naver.sources("수학자")).thenReturn(List.of(SOURCE));
-    when(gpt.analyze(eq(TECH), any())).thenReturn(List.of(analysis(1, "수학자", 2)));
-    when(gpt.analyze(eq(GAMES), any())).thenReturn(List.of(analysis(1, "수학자", 1)));
+    when(gpt.analyze(eq(TECH), any(), any()))
+        .thenReturn(List.of(analysis(1, "수학자", 2), analysis(2, "수학자", 1), analysis(3, "수학자", 1)));
+    when(gpt.analyze(eq(GAMES), any(), any()))
+        .thenReturn(List.of(analysis(1, "수학자", 1), analysis(2, "수학자", 1), analysis(3, "수학자", 1)));
 
     service.collect(DATE);
 
     var snapshot = ArgumentCaptor.forClass(Response.class);
-    verify(store).save(snapshot.capture());
-    assertThat(snapshot.getValue().categoryId()).isEqualTo(GAMES.id());
+    verify(store, org.mockito.Mockito.times(3)).save(snapshot.capture());
+    assertThat(snapshot.getAllValues()).allMatch(result -> result.categoryId() == GAMES.id());
   }
 
   @Test
@@ -114,16 +136,60 @@ class TrendIdeaServiceTest {
   }
 
   @Test
+  void savesWithoutCitationsWhenNoSearchResultSupportsTheAnalysis() {
+    when(store.claim(DATE)).thenReturn(true);
+    when(serpApi.koreanTrends())
+        .thenReturn(List.of(new Trend("보그", 100, 10, Instant.EPOCH, List.of(TECH))));
+    when(naver.interest(any(), any())).thenReturn(Map.of());
+    when(naver.sources("보그")).thenReturn(List.of(SOURCE));
+    when(gpt.analyze(eq(TECH), any(), any()))
+        .thenReturn(
+            IntStream.rangeClosed(1, 3)
+                .mapToObj(rank ->
+                    new Analysis(
+                        rank,
+                        "보그",
+                        "근거 부족",
+                        "근거 부족",
+                        "가설",
+                        "아이디어 " + rank,
+                        "고객",
+                        List.of("기능"),
+                        List.of(),
+                        null))
+                .toList());
+
+    service.collect(DATE);
+
+    var snapshots = ArgumentCaptor.forClass(Response.class);
+    verify(store, org.mockito.Mockito.times(3)).save(snapshots.capture());
+    assertThat(snapshots.getAllValues())
+        .allSatisfy(snapshot -> assertThat(snapshot.cards().getFirst().sources()).isEmpty());
+  }
+
+  @Test
   void readsStoredResultsWithoutCallingExternalApis() {
     Response stored = new Response(TECH.id(), TECH.name(), DATE, List.of());
-    when(store.latest(TECH.id())).thenReturn(Optional.of(stored));
+    UUID userId = UUID.randomUUID();
+    when(preferences.get(userId))
+        .thenReturn(new UserPreferenceResult("DEV_AI", "PRACTICAL_TOOL", null, false));
+    when(store.latest(TECH.id(), "PRACTICAL_TOOL")).thenReturn(Optional.of(stored));
 
-    assertThat(service.latest(TECH.id())).isEqualTo(stored);
+    assertThat(service.latest(userId, TECH.id())).isEqualTo(stored);
     verifyNoInteractions(serpApi, naver, gpt);
   }
 
   private Analysis analysis(int rank, String keyword, int sourceId) {
     return new Analysis(
-        rank, keyword, "배경", "반응", "불편", "아이디어", "고객", List.of("기능"), List.of(sourceId), null);
+        rank,
+        keyword,
+        "배경",
+        "반응",
+        "불편",
+        "아이디어 " + rank,
+        "고객",
+        List.of("기능"),
+        List.of(sourceId),
+        null);
   }
 }

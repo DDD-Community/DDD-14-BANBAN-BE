@@ -8,7 +8,10 @@ import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.PopularKeywo
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,11 +26,13 @@ class TrendIdeaController {
   }
 
   @GetMapping("/api/v1/trend-ideas")
-  TrendIdeasResponse latest(@RequestParam("categoryId") int categoryId) {
+  TrendIdeasResponse latest(
+      @io.swagger.v3.oas.annotations.Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
+      @RequestParam("categoryId") int categoryId) {
     if (categoryId < 1) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "categoryId must be positive");
     }
-    var result = trendIdeas.latest(categoryId);
+    var result = trendIdeas.latest(UUID.fromString(jwt.getSubject()), categoryId);
     return new TrendIdeasResponse(
         result.categoryId(),
         result.categoryName(),

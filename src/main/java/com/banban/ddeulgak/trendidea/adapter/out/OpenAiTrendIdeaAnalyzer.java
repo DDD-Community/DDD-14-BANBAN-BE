@@ -4,6 +4,7 @@ import com.banban.ddeulgak.trendidea.application.domain.TrendCategory;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Category;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Source;
+import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.IdeaType;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,7 +27,11 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       - NAVER 관심도는 상대 지표로 해석
 
       [후보 분석 및 아이디어]
-      - 모든 후보를 누락·중복 없이 한 번씩 한국어로 분석
+      - 입력 후보마다 한국어 아이디어를 최소 1개 작성
+      - 후보가 3개 이상이면 키워드당 아이디어 1개 작성
+      - 후보가 1~2개이면 기존 후보에 다른 아이디어를 추가해 총 3개 작성
+      - 같은 키워드를 재사용할 때 다른 불편이나 사용 장면을 해결하는 별개의 아이디어 작성
+      - 추가 아이디어에도 분석, 카드뉴스, 출처 등 전체 필드를 채우고 해당 후보의 자료만 사용
       - keyword: 검색어 원문 유지
       - background, reactions: 급상승 배경과 사용자 반응 정리
       - painPoints: 사용자가 어떤 상황에서 어떤 불편을 겪는지 설명
@@ -35,12 +40,18 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       - idea: 해결할 문제, 해결 방식, 고객이 얻는 가치를 한두 문장으로 설명
       - coreFeatures: 초기 제품에 필요한 핵심 기능 2~3개를 사용자 행동 중심으로 제안
 
+      [관심 유형]
+      - 입력 ideaType에 맞게 모든 아이디어와 카드뉴스를 작성하고 유형 적합도를 순위에 반영
+      - MEME_TREND: 사람들이 재미로 만들고 공유하고 싶은 밈·트렌드 프로젝트 제안
+      - PRACTICAL_TOOL: 반복되는 일상의 불편을 줄여주는 실용 도구 제안
+      - MONETIZATION: 비용을 지불할 고객과 유료 기능이 분명한 수익화 아이디어 제안
+
       [순위]
       - 구체적이고 반복되는 고객 문제와 이를 직접 뒷받침하는 출처에 우선순위 부여
       - 타깃 고객과 차별점이 분명하고 초기 제품으로 검증하기 쉬운 아이디어를 높게 평가
       - 검색량, 상승률, 시작 시각, NAVER 관심도 추이는 관심의 크기와 지속성을 보는 보조 근거로 사용
       - 검색량이 높아도 문제의 근거가 약하거나 일회성 관심에 그치면 순위 하향
-      - 후보 전체를 비교해 1부터 후보 수까지 중복 없이 순위 부여
+      - 작성한 아이디어 전체를 비교해 1부터 아이디어 수까지 중복 없이 순위 부여
 
       [카드뉴스]
       - 후보별 cardNews에 한국어 표지 제목과 슬라이드 3장 작성
@@ -49,7 +60,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       - 제공한 근거에 없는 사실이나 수치를 추가하지 않고, 추정은 추정으로 표시
 
       [화면 문구와 아이디어]
-      - cardNews.idea에 키워드별 아이디어 1개 작성, 해당 키워드의 자료만 사용
+      - 각 cardNews.idea에 해당 카드의 아이디어 작성, 해당 키워드의 자료만 사용
       - 후보 아이디어를 여러 개 검토한 뒤 혼자 주말 1~3번에 만들 수 있는 첫 버전 1개 선택
       - 친구에게 "이거 만들어봐" 하고 툭 던지듯 짧게 작성
       - one_liner만 존댓말 사용, 나머지 문구는 명사나 "~하는 중", "~하면?", "~면 끝"처럼 끝맺음
@@ -75,8 +86,8 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       - reason_text2: 22자 이하, 그 결과 벌어지는 일을 쓰고 ~는 중으로 끝맺음
       - conclusion: 16자 이하, 지금 만들 이유 한마디
       - headline: 14자 이하, 사람들의 반응 요약, 속마음은 “ ”로 감쌈
-      - picks: 같은 후보 자료에서 반응이 가장 잘 드러나는 서로 다른 숫자 ID 최대 3개
-      - 자료가 부족하면 있는 만큼 선택, picks의 모든 ID를 sourceIds에도 포함
+      - picks: 인용 기준을 통과한 sourceIds 중 사용자 반응을 직접 보여주는 서로 다른 ID 최대 3개
+      - 반응을 뒷받침하는 자료가 없으면 picks는 빈 배열 사용
       - action_title: 13자 이하, 만들기 쉬워 보이는 첫 작업 제시
       - target: 24자 이하, 누구의 어떤 불편인지 보이게 쓰고 사람으로 끝맺음
       - features: 정확히 3개, name 12자 이하, desc 24자 이하, desc는 ~하기 또는 명사로 끝맺음
@@ -91,8 +102,12 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       - 예시의 말투와 길이만 참고하고 내용은 입력에 맞게 작성
 
       [출처 및 출력]
+      - 제목과 발췌문을 확인해 후보 키워드가 가리키는 대상과 같은 대상을 다루며 입력 카테고리에 직접 관련된 자료만 인용
+      - 키워드가 이름의 일부로 겹치거나 의미가 다른 동명이인·동음이의어 자료는 제외
+      - 예를 들어 뷰티·패션에서 패션 매체 보그를 분석할 때 렌더보그라는 농구 선수의 프로필은 제외
+      - 카드의 배경, 반응, 불편 중 하나 이상을 직접 뒷받침하는 자료만 sourceIds에 포함
+      - 관련성이 모호하면 제외. 남은 자료가 없으면 sourceIds와 picks는 빈 배열로 반환하고 근거 부족을 명시
       - sourceIds에는 해당 후보의 sourcesById에 있는 숫자 키만 사용
-      - 근거가 있는 후보는 관련 출처 인용, 출처가 없는 후보는 빈 배열 사용
       - 아래 형식의 JSON 객체만 반환
       {"rankings":[{"rank":1,"keyword":"원문","background":"급상승 배경",
       "reactions":"사용자 반응","painPoints":"불편","idea":"창업 아이디어",
@@ -109,13 +124,16 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
   }
 
   @Override
-  public List<Analysis> analyze(Category category, List<TrendEvidence> candidates) {
+  public List<Analysis> analyze(
+      Category category, IdeaType ideaType, List<TrendEvidence> candidates) {
     String imageKey = TrendCategory.find(category.id()).orElseThrow().name();
     String input =
         json.writeValueAsString(
             Map.of(
                 "category",
                 category,
+                "ideaType",
+                ideaType,
                 "imageKey",
                 imageKey,
                 "candidates",
@@ -156,7 +174,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
   }
 
   private Map<String, Object> responseFormat(List<TrendEvidence> candidates, String imageKey) {
-    int count = candidates.size();
+    int count = Math.max(candidates.size(), TOP_CARD_COUNT);
     var text = Map.of("type", "string");
     var keyword =
         Map.of(

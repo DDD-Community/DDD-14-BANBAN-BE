@@ -9,7 +9,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,12 +31,13 @@ class CardNewsController {
       summary = "카드뉴스 목록 조회",
       description = "선택한 카테고리의 최신 저장 카드 요약을 순위순으로 최대 3개 반환합니다. 저장 결과가 없으면 빈 목록을 반환합니다.")
   Listing list(
+      @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
       @Parameter(description = "카테고리 ID", example = "18") @RequestParam("categoryId")
           int categoryId) {
     if (categoryId < 1) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "categoryId must be positive");
     }
-    return cardNews.list(categoryId);
+    return cardNews.list(UUID.fromString(jwt.getSubject()), categoryId);
   }
 
   @GetMapping("/api/v1/trend-ideas/card-news/detail")
@@ -42,6 +46,7 @@ class CardNewsController {
       description =
           "목록에서 받은 카테고리 ID, 기준일, 순위로 저장된 카드 한 건을 조회합니다. 원본 트렌드 카드와 카드뉴스 문구를 반환하며, 조회 시 GPT를 호출하지 않습니다.")
   Response detail(
+      @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
       @Parameter(description = "목록 응답의 카테고리 ID", example = "18") @RequestParam("categoryId")
           int categoryId,
       @Parameter(description = "목록 응답의 배치 기준일(KST)", example = "2026-12-15") @RequestParam("date")
@@ -53,7 +58,7 @@ class CardNewsController {
     }
     var result =
         cardNews
-            .find(categoryId, date, rank)
+            .find(UUID.fromString(jwt.getSubject()), categoryId, date, rank)
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trend idea not found"));
     return new Response(

@@ -13,6 +13,7 @@ import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.Analysis;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaStore;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendingSearches;
+import com.banban.ddeulgak.user.application.port.in.GetUserPreferenceUseCase;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -42,28 +44,31 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
   private final NaverEvidence naver;
   private final TrendIdeaAnalyzer analyzer;
   private final TrendIdeaStore store;
+  private final GetUserPreferenceUseCase preferences;
 
   TrendIdeaService(
       TrendingSearches trending,
       NaverEvidence naver,
       TrendIdeaAnalyzer analyzer,
-      TrendIdeaStore store) {
+      TrendIdeaStore store,
+      GetUserPreferenceUseCase preferences) {
     this.trending = trending;
     this.naver = naver;
     this.analyzer = analyzer;
     this.store = store;
+    this.preferences = preferences;
   }
 
   @Override
-  public Response latest(int categoryId) {
+  public Response latest(UUID userId, int categoryId) {
     return store
-        .latest(categoryId)
+        .latest(categoryId, preferences.get(userId).ideaType())
         .orElseGet(() -> new Response(categoryId, null, null, List.of()));
   }
 
   @Override
-  public Optional<Response> find(int categoryId, LocalDate date) {
-    return store.find(categoryId, date);
+  public Optional<Response> find(UUID userId, int categoryId, LocalDate date) {
+    return store.find(categoryId, date, preferences.get(userId).ideaType());
   }
 
   @Override
@@ -106,16 +111,29 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     Map<String, List<Source>> sources = new HashMap<>();
     for (Category category : categories.values()) {
       try {
-        List<Trend> candidates = List.copyOf(groups.get(category.id()).values());
-        store.save(
-            new Response(
-                category.id(),
-                category.name(),
+        var evidence =
+            collectEvidence(List.copyOf(groups.get(category.id()).values()), date, sources);
+        for (IdeaType ideaType : IdeaType.values()) {
+          try {
+            store.save(
+                new Response(
+                    category.id(),
+                    category.name(),
+                    date,
+                    analyze(category, ideaType, evidence),
+                    ideaType.name()));
+          } catch (RuntimeException exception) {
+            log.error(
+                "Trend idea analysis failed for date {} category {} type {} ({})",
                 date,
-                analyze(category, candidates, date, sources)));
+                category.id(),
+                ideaType,
+                exception.getMessage());
+          }
+        }
       } catch (RuntimeException exception) {
         log.error(
-            "Trend idea collection failed for date {} category {} ({})",
+            "Trend evidence collection failed for date {} category {} ({})",
             date,
             category.id(),
             exception.getMessage());
@@ -123,11 +141,8 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     }
   }
 
-  private List<Card> analyze(
-      Category category,
-      List<Trend> candidates,
-      LocalDate date,
-      Map<String, List<Source>> sources) {
+  private Map<String, TrendEvidence> collectEvidence(
+      List<Trend> candidates, LocalDate date, Map<String, List<Source>> sources) {
     var interest =
         naver.interest(candidates.stream().map(Trend::keyword).toList(), date.minusDays(1));
     Map<String, TrendEvidence> evidence = new LinkedHashMap<>();
@@ -141,31 +156,41 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
               sources.computeIfAbsent(keyword, naver::sources)));
     }
 
-    List<Analysis> rankings = analyzer.analyze(category, List.copyOf(evidence.values()));
-    if (rankings == null || rankings.size() != candidates.size()) {
+    return evidence;
+  }
+
+  private List<Card> analyze(
+      Category category, IdeaType ideaType, Map<String, TrendEvidence> evidence) {
+    List<Analysis> rankings = analyzer.analyze(category, ideaType, List.copyOf(evidence.values()));
+    int expectedCount = Math.max(evidence.size(), TrendIdeaAnalyzer.TOP_CARD_COUNT);
+    if (rankings == null || rankings.size() != expectedCount) {
       throw new IllegalStateException(
           "GPT rankings count mismatch (expected "
-              + candidates.size()
+              + expectedCount
               + ", received "
               + (rankings == null ? 0 : rankings.size())
               + ")");
     }
     Set<Integer> ranks = new HashSet<>();
-    Set<String> keywords = new HashSet<>();
+    Map<String, Set<String>> ideasByKeyword = new HashMap<>();
     List<Card> cards = new ArrayList<>();
     for (Analysis analysis : rankings) {
       TrendEvidence candidate = evidence.get(analysis.keyword());
       int rank = analysis.rank();
       if (candidate == null
-          || !keywords.add(analysis.keyword())
           || rank < 1
-          || rank > candidates.size()
+          || rank > expectedCount
           || !ranks.add(rank)
           || !hasAnalysisText(analysis)) {
         throw new IllegalStateException("GPT returned an invalid candidate analysis or rank");
       }
+      if (!ideasByKeyword
+          .computeIfAbsent(analysis.keyword(), keyword -> new HashSet<>())
+          .add(analysis.idea().strip())) {
+        throw new IllegalStateException("GPT returned a duplicate idea for the same keyword");
+      }
       List<TrendIdeas.Citation> verifiedSources = verifiedSources(analysis, candidate);
-      if (rank <= 3) {
+      if (rank <= TrendIdeaAnalyzer.TOP_CARD_COUNT) {
         Trend trend = candidate.trend();
         cards.add(
             new Card(
@@ -186,6 +211,9 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
                 verifiedSources,
                 cardNews(analysis)));
       }
+    }
+    if (ideasByKeyword.size() != evidence.size()) {
+      throw new IllegalStateException("GPT did not cover every keyword");
     }
     return cards.stream().sorted(Comparator.comparingInt(Card::rank)).toList();
   }
@@ -214,7 +242,6 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
   private List<TrendIdeas.Citation> verifiedSources(Analysis analysis, TrendEvidence candidate) {
     List<Integer> ids = analysis.sourceIds();
     if (ids == null
-        || (ids.isEmpty() && !candidate.sources().isEmpty())
         || ids.stream().anyMatch(id -> id == null || id < 1 || id > candidate.sources().size())) {
       throw new IllegalStateException("GPT returned unverified or missing source IDs");
     }

@@ -3,11 +3,12 @@ package com.banban.ddeulgak.trendidea.application.port.in;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface GenerateCardNews {
-  Listing list(int categoryId);
+  Listing list(UUID userId, int categoryId);
 
-  Optional<Result> find(int categoryId, LocalDate date, int rank);
+  Optional<Result> find(UUID userId, int categoryId, LocalDate date, int rank);
 
   record Result(
       int categoryId,

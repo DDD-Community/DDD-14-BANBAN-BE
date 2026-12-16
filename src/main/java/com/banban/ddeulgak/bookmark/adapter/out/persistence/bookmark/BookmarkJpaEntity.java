@@ -34,16 +34,20 @@ class BookmarkJpaEntity {
   @Column(name = "rank")
   private int rank;
 
+  private String ideaType;
+
   @JdbcTypeCode(SqlTypes.JSON)
   private String content;
 
   @CreationTimestamp private Instant createdAt;
 
-  BookmarkJpaEntity(UUID userId, int categoryId, LocalDate runDate, int rank, String content) {
+  BookmarkJpaEntity(
+      UUID userId, int categoryId, LocalDate runDate, int rank, String ideaType, String content) {
     this.userId = userId;
     this.categoryId = categoryId;
     this.runDate = runDate;
     this.rank = rank;
+    this.ideaType = ideaType;
     this.content = content;
   }
 }

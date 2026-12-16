@@ -4,9 +4,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface TrendIdeas {
-  Response latest(int categoryId);
+  Response latest(UUID userId, int categoryId);
 
   PopularKeywords popularKeywords();
 
@@ -14,9 +15,20 @@ public interface TrendIdeas {
 
   record CategoryKeywords(int categoryId, List<String> keywords) {}
 
-  Optional<Response> find(int categoryId, LocalDate date);
+  Optional<Response> find(UUID userId, int categoryId, LocalDate date);
 
-  record Response(int categoryId, String categoryName, LocalDate date, List<Card> cards) {}
+  record Response(
+      int categoryId, String categoryName, LocalDate date, List<Card> cards, String ideaType) {
+    public Response(int categoryId, String categoryName, LocalDate date, List<Card> cards) {
+      this(categoryId, categoryName, date, cards, "LEGACY");
+    }
+  }
+
+  enum IdeaType {
+    MEME_TREND,
+    PRACTICAL_TOOL,
+    MONETIZATION
+  }
 
   record Card(
       int rank,

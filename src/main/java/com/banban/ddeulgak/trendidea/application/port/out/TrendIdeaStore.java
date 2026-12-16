@@ -14,7 +14,7 @@ public interface TrendIdeaStore {
 
   Optional<PopularKeywords> latestPopularKeywords();
 
-  Optional<Response> latest(int categoryId);
+  Optional<Response> latest(int categoryId, String ideaType);
 
-  Optional<Response> find(int categoryId, LocalDate date);
+  Optional<Response> find(int categoryId, LocalDate date, String ideaType);
 }

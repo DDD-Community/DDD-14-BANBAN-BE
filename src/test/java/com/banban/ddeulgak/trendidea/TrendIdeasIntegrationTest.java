@@ -1,6 +1,7 @@
 package com.banban.ddeulgak.trendidea;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -20,14 +21,19 @@ import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNe
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNewsIdea;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.Feature;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.Slide;
+import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.IdeaType;
 import com.banban.ddeulgak.trendidea.application.port.out.NaverEvidence;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.Analysis;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendingSearches;
+import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
+import com.banban.ddeulgak.user.application.port.in.RegisterUserUseCase;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -41,6 +47,7 @@ class TrendIdeasIntegrationTest {
   @MockitoBean TrendingSearches serpApi;
   @MockitoBean NaverEvidence naver;
   @MockitoBean TrendIdeaAnalyzer gpt;
+  @Autowired RegisterUserUseCase users;
 
   @Test
   void readsLatestPostgresSnapshotEvenWhenTheNextAnalysisFails() throws Exception {
@@ -54,7 +61,23 @@ class TrendIdeasIntegrationTest {
         .thenReturn(Map.of("갤럭시", List.of(new Interest(date.minusDays(1), 100))));
     when(naver.sources("갤럭시"))
         .thenReturn(List.of(new Source("news", "갤럭시 소식", "발췌문", "https://example.com/galaxy")));
-    when(gpt.analyze(any(), any()))
+    UUID toolUser =
+        users
+            .register(new RegisterUserCommand("DEV_AI", "PRACTICAL_TOOL", LocalTime.NOON, false))
+            .userId();
+    UUID memeUser =
+        users
+            .register(new RegisterUserCommand("DEV_AI", "MEME_TREND", LocalTime.NOON, false))
+            .userId();
+    when(gpt.analyze(any(), eq(IdeaType.MEME_TREND), any()))
+        .thenReturn(
+            List.of(
+                new Analysis(
+                    1, "갤럭시", "배경", "반응", "불편", "갤럭시 밈 만들기", "고객", List.of("공유"), List.of(1), null),
+                extraCard(2, "밈 편집기"),
+                extraCard(3, "밈 공유함")),
+            List.of());
+    when(gpt.analyze(any(), eq(IdeaType.PRACTICAL_TOOL), any()))
         .thenReturn(
             List.of(
                 new Analysis(
@@ -90,14 +113,20 @@ class TrendIdeasIntegrationTest {
                                 new Feature("알림", "알림 받기"),
                                 new Feature("비교", "출처 비교"),
                                 new Feature("모아보기", "발표 모아보기")),
-                            1)))),
+                            1))),
+                extraCard(2, "발표 알림"),
+                extraCard(3, "가격 이력")),
             List.of());
 
+    when(gpt.analyze(any(), eq(IdeaType.MONETIZATION), any())).thenReturn(List.of());
     collector.collect(date);
     collector.collect(date.plusDays(1));
     clearInvocations(serpApi, naver, gpt);
 
-    mvc.perform(get("/api/v1/trend-ideas").param("categoryId", "18").with(jwt()))
+    mvc.perform(
+            get("/api/v1/trend-ideas")
+                .param("categoryId", "18")
+                .with(jwt().jwt(token -> token.subject(toolUser.toString()))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.date").value("2026-12-06"))
         .andExpect(jsonPath("$.cards[0].keyword").value("갤럭시"))
@@ -105,26 +134,44 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.cards[0].aiAnalysis.idea").value("아이디어"))
         .andExpect(jsonPath("$.cards[0].rank").doesNotExist())
         .andExpect(jsonPath("$.cards[0].sources[0].url").value("https://example.com/galaxy"));
-    mvc.perform(get("/api/v1/trend-ideas").param("categoryId", "999").with(jwt()))
+    mvc.perform(
+            get("/api/v1/trend-ideas")
+                .param("categoryId", "18")
+                .with(jwt().jwt(token -> token.subject(memeUser.toString()))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.cards[0].aiAnalysis.idea").value("갤럭시 밈 만들기"));
+    mvc.perform(
+            get("/api/v1/trend-ideas/card-news/detail")
+                .param("categoryId", "18")
+                .param("date", date.toString())
+                .param("rank", "1")
+                .with(jwt().jwt(token -> token.subject(memeUser.toString()))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.card.aiAnalysis.idea").value("갤럭시 밈 만들기"));
+    mvc.perform(
+            get("/api/v1/trend-ideas")
+                .param("categoryId", "999")
+                .with(jwt().jwt(token -> token.subject(toolUser.toString()))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.cards").isEmpty());
     String imageUrl =
         "https://drive.google.com/file/d/1E5ctxoV8W7rkKPeB8_-yucN5KZGK8ITh/view?usp=drive_link";
     String cardNewsPath = "/api/v1/trend-ideas/card-news";
-    mvc.perform(post(cardNewsPath).with(jwt())).andExpect(status().isMethodNotAllowed());
+    mvc.perform(post(cardNewsPath).with(jwt().jwt(token -> token.subject(toolUser.toString()))))
+        .andExpect(status().isMethodNotAllowed());
     mvc.perform(
             get(cardNewsPath + "/detail")
                 .param("categoryId", "18")
                 .param("date", date.toString())
-                .param("rank", "2")
-                .with(jwt()))
+                .param("rank", "4")
+                .with(jwt().jwt(token -> token.subject(toolUser.toString()))))
         .andExpect(status().isNotFound());
     mvc.perform(
             get(cardNewsPath + "/detail")
                 .param("categoryId", "18")
                 .param("date", date.toString())
                 .param("rank", "1")
-                .with(jwt()))
+                .with(jwt().jwt(token -> token.subject(toolUser.toString()))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.title").value("갤럭시 트렌드"))
         .andExpect(jsonPath("$.imageUrl").value(imageUrl))
@@ -138,12 +185,18 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.ideas[0].image_key").value("DEV_AI"))
         .andExpect(jsonPath("$.ideas[0].main_text1").value("갤럭시,"))
         .andExpect(jsonPath("$.ideas[0].picks[0]").value(1));
-    mvc.perform(get(cardNewsPath).param("categoryId", "18").with(jwt()))
+    mvc.perform(
+            get(cardNewsPath)
+                .param("categoryId", "18")
+                .with(jwt().jwt(token -> token.subject(toolUser.toString()))))
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.cards.length()").value(3))
         .andExpect(jsonPath("$.cards[0].rank").value(1))
         .andExpect(jsonPath("$.cards[0].imageKey").value("DEV_AI"))
         .andExpect(jsonPath("$.cards[0].imageUrl").value(imageUrl));
-    mvc.perform(get("/api/v1/trend-ideas/popular-keywords").with(jwt()))
+    mvc.perform(
+            get("/api/v1/trend-ideas/popular-keywords")
+                .with(jwt().jwt(token -> token.subject(toolUser.toString()))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.date").value(date.plusDays(1).toString()))
         .andExpect(jsonPath("$.categories.length()").value(6))
@@ -156,5 +209,9 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.paths['" + cardNewsPath + "/detail'].get.description").isNotEmpty())
         .andExpect(jsonPath("$.paths['" + cardNewsPath + "'].post").doesNotExist());
     verifyNoInteractions(serpApi, naver, gpt);
+  }
+
+  private Analysis extraCard(int rank, String idea) {
+    return new Analysis(rank, "갤럭시", "배경", "반응", "불편", idea, "고객", List.of("기능"), List.of(1), null);
   }
 }

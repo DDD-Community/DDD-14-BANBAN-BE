@@ -6,6 +6,7 @@ import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,8 +18,8 @@ class CardNewsService implements GenerateCardNews {
   }
 
   @Override
-  public Listing list(int categoryId) {
-    var snapshot = trends.latest(categoryId);
+  public Listing list(UUID userId, int categoryId) {
+    var snapshot = trends.latest(userId, categoryId);
     var category = TrendCategory.find(categoryId);
     String imageKey = category.map(TrendCategory::name).orElse(null);
     String imageUrl = category.map(TrendCategory::imageUrl).orElse(null);
@@ -40,10 +41,10 @@ class CardNewsService implements GenerateCardNews {
   }
 
   @Override
-  public Optional<Result> find(int categoryId, LocalDate date, int rank) {
+  public Optional<Result> find(UUID userId, int categoryId, LocalDate date, int rank) {
     var category = TrendCategory.find(categoryId);
     return trends
-        .find(categoryId, date)
+        .find(userId, categoryId, date)
         .flatMap(snapshot ->
             snapshot.cards().stream()
                 .filter(card -> card.rank() == rank)
