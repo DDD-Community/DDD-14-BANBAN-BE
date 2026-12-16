@@ -145,30 +145,54 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
     try {
       List<Analysis> rankings = new ArrayList<>();
       for (JsonNode row : TrendHttp.array(json.readTree(content), "rankings", "OpenAI")) {
-        if (!row.path("rank").isIntegralNumber()
-            || !row.path("rank").canConvertToInt()
-            || !row.path("sourceIds").isArray()
+        int position = rankings.size() + 1;
+        if (!row.path("rank").isIntegralNumber() || !row.path("rank").canConvertToInt()) {
+          throw new IllegalStateException(
+              "OpenAI rankings item " + position + " has an invalid rank");
+        }
+        if (!row.path("sourceIds").isArray()
             || row.path("sourceIds")
                 .valueStream()
                 .anyMatch(id -> !id.isIntegralNumber() || !id.canConvertToInt())) {
-          throw new IllegalStateException("OpenAI returned malformed ranks or source IDs");
+          throw new IllegalStateException(
+              "OpenAI rank " + row.path("rank").asInt() + " has invalid sourceIds");
         }
-        Analysis analysis = json.treeToValue(row, Analysis.class);
+        Analysis analysis;
+        try {
+          analysis = json.treeToValue(row, Analysis.class);
+        } catch (tools.jackson.core.JacksonException exception) {
+          throw new IllegalStateException(
+              "OpenAI rankings item "
+                  + position
+                  + " could not be decoded ("
+                  + exception.getClass().getSimpleName()
+                  + ")");
+        }
         var news = analysis.cardNews();
-        if (news == null
-            || blank(news.title())
-            || news.slides() == null
-            || news.slides().size() != 3
-            || news.slides().stream()
-                .anyMatch(
-                    slide -> slide == null || blank(slide.heading()) || blank(slide.body()))) {
-          throw new IllegalStateException("OpenAI returned invalid card news");
+        if (news == null || blank(news.title())) {
+          throw new IllegalStateException(
+              "OpenAI rank " + analysis.rank() + " has missing cardNews or blank title");
+        }
+        if (news.slides() == null || news.slides().size() != 3) {
+          throw new IllegalStateException(
+              "OpenAI rank " + analysis.rank() + " must have 3 cardNews.slides");
+        }
+        for (int index = 0; index < news.slides().size(); index++) {
+          var slide = news.slides().get(index);
+          if (slide == null || blank(slide.heading()) || blank(slide.body())) {
+            throw new IllegalStateException(
+                "OpenAI rank "
+                    + analysis.rank()
+                    + " has a missing slide or blank heading/body at slide "
+                    + (index + 1));
+          }
         }
         rankings.add(analysis);
       }
       return rankings;
     } catch (tools.jackson.core.JacksonException exception) {
-      throw new IllegalStateException("OpenAI returned invalid analysis JSON");
+      throw new IllegalStateException(
+          "OpenAI returned invalid analysis JSON (" + exception.getClass().getSimpleName() + ")");
     }
   }
 

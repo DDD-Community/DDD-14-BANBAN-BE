@@ -89,8 +89,10 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
   @Override
   public void collect(LocalDate date) {
     if (!store.claim(date)) {
+      log.info("Trend idea batch skipped for date {}: already claimed", date);
       return;
     }
+    log.info("Trend idea batch started for date {}", date);
     Map<Integer, Category> categories = new LinkedHashMap<>();
     Map<Integer, Map<String, Trend>> groups = new HashMap<>();
     for (Trend trend : trending.koreanTrends().stream().sorted(PRIORITY).toList()) {
@@ -112,7 +114,15 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
       }
     }
 
-    store.savePopularKeywords(popularKeywords(date, groups));
+    var keywords = popularKeywords(date, groups);
+    store.savePopularKeywords(keywords);
+    log.info(
+        "Trend keyword snapshot saved for date {}: counts by category {}",
+        date,
+        keywords.categories().stream()
+            .collect(
+                java.util.stream.Collectors.toMap(
+                    CategoryKeywords::categoryId, category -> category.keywords().size())));
 
     for (int categoryId : SUPPORTED_CATEGORY_IDS) {
       if (!groups.containsKey(categoryId)) {
@@ -125,34 +135,64 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
           }
           groups.put(categoryId, fallback);
           categories.put(categoryId, category);
+          log.info(
+              "Trend idea category {} for date {} uses {} historical keywords",
+              categoryId,
+              date,
+              fallback.size());
+        } else {
+          log.info(
+              "Trend idea category {} skipped for date {}: no current or historical keywords",
+              categoryId,
+              date);
         }
       }
     }
 
+    int saved = 0;
+    int failed = 0;
     Map<String, List<Source>> sources = new HashMap<>();
     for (Category category : categories.values()) {
       try {
+        log.info(
+            "Trend evidence collection started for date {} category {} ({} candidates)",
+            date,
+            category.id(),
+            groups.get(category.id()).size());
         var evidence =
             collectEvidence(List.copyOf(groups.get(category.id()).values()), date, sources);
         for (IdeaType ideaType : IdeaType.values()) {
+          log.info(
+              "Trend idea analysis started for date {} category {} type {}",
+              date,
+              category.id(),
+              ideaType);
+          String stage = "analysis";
           try {
-            store.save(
-                new Response(
-                    category.id(),
-                    category.name(),
-                    date,
-                    analyze(category, ideaType, evidence),
-                    ideaType.name()));
-          } catch (RuntimeException exception) {
-            log.error(
-                "Trend idea analysis failed for date {} category {} type {} ({})",
+            List<Card> cards = analyze(category, ideaType, evidence);
+            stage = "save";
+            store.save(new Response(category.id(), category.name(), date, cards, ideaType.name()));
+            saved++;
+            log.info(
+                "Trend idea cards saved for date {} category {} type {} ({} cards)",
                 date,
                 category.id(),
                 ideaType,
+                cards.size());
+          } catch (RuntimeException exception) {
+            failed++;
+            log.error(
+                "Trend idea {} failed for date {} category {} type {} ({}: {})",
+                stage,
+                date,
+                category.id(),
+                ideaType,
+                exception.getClass().getSimpleName(),
                 exception.getMessage());
           }
         }
       } catch (RuntimeException exception) {
+        failed += IdeaType.values().length;
         log.error(
             "Trend evidence collection failed for date {} category {} ({})",
             date,
@@ -160,6 +200,13 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
             exception.getMessage());
       }
     }
+    int skipped = (SUPPORTED_CATEGORY_IDS.size() - categories.size()) * IdeaType.values().length;
+    log.info(
+        "Trend idea batch finished for date {} ({} saved, {} failed, {} skipped combinations)",
+        date,
+        saved,
+        failed,
+        skipped);
   }
 
   private Map<String, TrendEvidence> collectEvidence(

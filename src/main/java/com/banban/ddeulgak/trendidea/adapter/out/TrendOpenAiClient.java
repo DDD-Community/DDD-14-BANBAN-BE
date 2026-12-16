@@ -19,7 +19,7 @@ class TrendOpenAiClient {
       @Value("${trend-ideas.openai-base-url}") String baseUrl,
       @Value("${trend-ideas.openai-key}") String apiKey,
       @Value("${trend-ideas.openai-model}") String model) {
-    this.client = TrendHttp.client(baseUrl, Duration.ofSeconds(120));
+    this.client = TrendHttp.client(baseUrl, Duration.ofMinutes(5));
     this.apiKey = apiKey;
     this.model = model;
   }
