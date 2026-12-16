@@ -50,8 +50,8 @@ class TrendIdeaController {
 
   record CardResponse(
       String keyword,
-      long searchVolume,
-      long increasePercentage,
+      Long searchVolume,
+      Long increasePercentage,
       Instant startedAt,
       List<Interest> naverInterest,
       AiAnalysis aiAnalysis,

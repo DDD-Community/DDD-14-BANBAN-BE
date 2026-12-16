@@ -209,6 +209,27 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.paths['" + cardNewsPath + "/detail'].get.description").isNotEmpty())
         .andExpect(jsonPath("$.paths['" + cardNewsPath + "'].post").doesNotExist());
     verifyNoInteractions(serpApi, naver, gpt);
+
+    LocalDate fallbackDate = date.plusDays(2);
+    when(serpApi.koreanTrends()).thenReturn(List.of());
+    when(gpt.analyze(any(), eq(IdeaType.PRACTICAL_TOOL), any()))
+        .thenReturn(List.of(extraCard(1, "발표 달력"), extraCard(2, "가격 비교"), extraCard(3, "기능 비교")));
+    collector.collect(fallbackDate);
+
+    mvc.perform(
+            get("/api/v1/trend-ideas")
+                .param("categoryId", "18")
+                .with(jwt().jwt(token -> token.subject(toolUser.toString()))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.date").value(fallbackDate.toString()))
+        .andExpect(jsonPath("$.cards.length()").value(3))
+        .andExpect(jsonPath("$.cards[0].keyword").value("갤럭시"))
+        .andExpect(jsonPath("$.cards[0].searchVolume").doesNotExist());
+    mvc.perform(
+            get("/api/v1/trend-ideas/popular-keywords")
+                .with(jwt().jwt(token -> token.subject(toolUser.toString()))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.categories[0].keywords").isEmpty());
   }
 
   private Analysis extraCard(int rank, String idea) {

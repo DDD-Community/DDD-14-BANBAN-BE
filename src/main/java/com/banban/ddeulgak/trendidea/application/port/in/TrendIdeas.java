@@ -33,8 +33,8 @@ public interface TrendIdeas {
   record Card(
       int rank,
       String keyword,
-      long searchVolume,
-      long increasePercentage,
+      Long searchVolume,
+      Long increasePercentage,
       Instant startedAt,
       List<Interest> naverInterest,
       String background,

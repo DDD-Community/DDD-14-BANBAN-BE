@@ -3,6 +3,7 @@ package com.banban.ddeulgak.trendidea.application.port.out;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.PopularKeywords;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Response;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 public interface TrendIdeaStore {
@@ -13,6 +14,8 @@ public interface TrendIdeaStore {
   void savePopularKeywords(PopularKeywords keywords);
 
   Optional<PopularKeywords> latestPopularKeywords();
+
+  List<String> recentKeywords(int categoryId, LocalDate before);
 
   Optional<Response> latest(int categoryId, String ideaType);
 

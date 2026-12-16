@@ -184,8 +184,8 @@ class BookmarkControllerTest {
     return new Card(
         rank,
         keyword,
-        2000,
-        300,
+        2000L,
+        300L,
         Instant.EPOCH,
         List.of(new Interest(LocalDate.of(2025, 12, 31), 100)),
         "배경",

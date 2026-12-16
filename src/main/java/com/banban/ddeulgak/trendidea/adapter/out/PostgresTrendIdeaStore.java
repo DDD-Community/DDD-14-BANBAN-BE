@@ -4,6 +4,7 @@ import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.PopularKeywo
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Response;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaStore;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -66,6 +67,48 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
             (result, row) -> json.readValue(result.getString("payload"), PopularKeywords.class))
         .stream()
         .findFirst();
+  }
+
+  @Override
+  public List<String> recentKeywords(int categoryId, LocalDate before) {
+    return jdbc
+        .query(
+            """
+            SELECT category -> 'keywords' AS keywords
+            FROM trend_keyword_snapshot
+            CROSS JOIN LATERAL jsonb_array_elements(payload -> 'categories') AS category
+            WHERE run_date < ?
+              AND (category ->> 'categoryId')::int = ?
+              AND jsonb_array_length(category -> 'keywords') > 0
+            ORDER BY run_date DESC LIMIT 1
+            """,
+            (result, row) -> json.readValue(result.getString("keywords"), String[].class),
+            before,
+            categoryId)
+        .stream()
+        .findFirst()
+        .map(List::of)
+        .orElseGet(() ->
+            jdbc
+                .query(
+                    """
+                    SELECT card ->> 'keyword' AS keyword
+                    FROM (
+                        SELECT payload FROM trend_idea_snapshot
+                        WHERE category_id = ? AND run_date < ?
+                          AND jsonb_array_length(payload -> 'cards') > 0
+                        ORDER BY run_date DESC, idea_type LIMIT 1
+                    ) AS snapshot
+                    CROSS JOIN LATERAL jsonb_array_elements(payload -> 'cards') AS card
+                    WHERE card ->> 'keyword' IS NOT NULL
+                    """,
+                    (result, row) -> result.getString("keyword"),
+                    categoryId,
+                    before)
+                .stream()
+                .distinct()
+                .limit(5)
+                .toList());
   }
 
   @Override

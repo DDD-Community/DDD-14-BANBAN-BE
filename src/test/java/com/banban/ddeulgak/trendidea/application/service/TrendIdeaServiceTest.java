@@ -168,6 +168,44 @@ class TrendIdeaServiceTest {
   }
 
   @Test
+  void mergesShoppingWithFashionAndReusesRecentKeywordsForEmptyCategories() {
+    var fashion = new Category(2, "Beauty and Fashion");
+    var shopping = new Category(16, "Shopping");
+    when(store.claim(DATE)).thenReturn(true);
+    when(serpApi.koreanTrends())
+        .thenReturn(
+            List.of(
+                new Trend("보그", 100, 10, Instant.EPOCH, List.of(fashion, shopping)),
+                new Trend("백화점", 200, 10, Instant.EPOCH, List.of(shopping))));
+    when(store.recentKeywords(GAMES.id(), DATE)).thenReturn(List.of("보드게임"));
+    when(naver.interest(any(), any())).thenReturn(Map.of());
+    when(naver.sources(any())).thenReturn(List.of(SOURCE));
+    when(gpt.analyze(eq(new Category(2, "Shopping and Fashion")), any(), any()))
+        .thenReturn(List.of(analysis(1, "백화점", 1), analysis(2, "보그", 1), analysis(3, "보그", 1)));
+    when(gpt.analyze(eq(GAMES), any(), any()))
+        .thenReturn(
+            List.of(analysis(1, "보드게임", 1), analysis(2, "보드게임", 1), analysis(3, "보드게임", 1)));
+
+    service.collect(DATE);
+
+    verify(naver).interest(List.of("백화점", "보그"), DATE.minusDays(1));
+    verify(naver).interest(List.of("보드게임"), DATE.minusDays(1));
+    var snapshots = ArgumentCaptor.forClass(Response.class);
+    verify(store, org.mockito.Mockito.times(6)).save(snapshots.capture());
+    assertThat(
+            snapshots.getAllValues().stream()
+                .filter(snapshot -> snapshot.categoryId() == GAMES.id()))
+        .allSatisfy(snapshot ->
+            assertThat(snapshot.cards())
+                .allSatisfy(card -> {
+                  assertThat(card.keyword()).isEqualTo("보드게임");
+                  assertThat(card.searchVolume()).isNull();
+                  assertThat(card.increasePercentage()).isNull();
+                  assertThat(card.startedAt()).isNull();
+                }));
+  }
+
+  @Test
   void readsStoredResultsWithoutCallingExternalApis() {
     Response stored = new Response(TECH.id(), TECH.name(), DATE, List.of());
     UUID userId = UUID.randomUUID();

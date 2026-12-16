@@ -93,10 +93,15 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     Map<Integer, Category> categories = new LinkedHashMap<>();
     Map<Integer, Map<String, Trend>> groups = new HashMap<>();
     for (Trend trend : trending.koreanTrends().stream().sorted(PRIORITY).toList()) {
-      for (Category category : trend.categories()) {
-        if (!SUPPORTED_CATEGORY_IDS.contains(category.id())) {
+      for (Category inputCategory : trend.categories()) {
+        var mapped = TrendCategory.fromSerpApi(inputCategory.id());
+        if (mapped.isEmpty()) {
           continue;
         }
+        Category category =
+            mapped.get() == TrendCategory.SHOPPING_FASHION
+                ? mapped.get().category()
+                : inputCategory;
         categories.putIfAbsent(category.id(), category);
         Map<String, Trend> group =
             groups.computeIfAbsent(category.id(), id -> new LinkedHashMap<>());
@@ -107,6 +112,21 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     }
 
     store.savePopularKeywords(popularKeywords(date, groups));
+
+    for (int categoryId : SUPPORTED_CATEGORY_IDS) {
+      if (!groups.containsKey(categoryId)) {
+        List<String> previous = store.recentKeywords(categoryId, date);
+        if (!previous.isEmpty()) {
+          Category category = TrendCategory.find(categoryId).orElseThrow().category();
+          Map<String, Trend> fallback = new LinkedHashMap<>();
+          for (String keyword : previous) {
+            fallback.putIfAbsent(keyword, new Trend(keyword, 0, 0, null, List.of(category)));
+          }
+          groups.put(categoryId, fallback);
+          categories.put(categoryId, category);
+        }
+      }
+    }
 
     Map<String, List<Source>> sources = new HashMap<>();
     for (Category category : categories.values()) {
@@ -196,8 +216,8 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
             new Card(
                 rank,
                 trend.keyword(),
-                trend.searchVolume(),
-                trend.increasePercentage(),
+                trend.startedAt() == null ? null : trend.searchVolume(),
+                trend.startedAt() == null ? null : trend.increasePercentage(),
                 trend.startedAt(),
                 candidate.naverInterest().stream()
                     .map(point -> new TrendIdeas.Interest(point.date(), point.ratio()))
