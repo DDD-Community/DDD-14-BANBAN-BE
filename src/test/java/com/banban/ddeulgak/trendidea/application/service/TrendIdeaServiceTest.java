@@ -78,7 +78,8 @@ class TrendIdeaServiceTest {
     verify(serpApi).koreanTrends();
     verify(naver).interest(List.of("키워드6", "키워드5", "키워드4", "키워드3", "키워드2"), DATE.minusDays(1));
     verify(naver).interest(List.of("키워드6"), DATE.minusDays(1));
-    verify(naver).sources("키워드6");
+    verify(naver).sources("키워드6 기술");
+    verify(naver).sources("키워드6 게임");
     var snapshots = ArgumentCaptor.forClass(Response.class);
     verify(store, org.mockito.Mockito.times(6)).save(snapshots.capture());
     Response tech =
@@ -111,7 +112,8 @@ class TrendIdeaServiceTest {
     when(serpApi.koreanTrends())
         .thenReturn(List.of(new Trend("수학자", 100, 10, Instant.EPOCH, List.of(TECH, GAMES))));
     when(naver.interest(any(), any())).thenReturn(Map.of());
-    when(naver.sources("수학자")).thenReturn(List.of(SOURCE));
+    when(naver.sources("수학자 기술")).thenReturn(List.of(SOURCE));
+    when(naver.sources("수학자 게임")).thenReturn(List.of(SOURCE));
     when(gpt.analyze(eq(TECH), any(), any()))
         .thenReturn(List.of(analysis(1, "수학자", 2), analysis(2, "수학자", 1), analysis(3, "수학자", 1)));
     when(gpt.analyze(eq(GAMES), any(), any()))
@@ -143,7 +145,7 @@ class TrendIdeaServiceTest {
     when(serpApi.koreanTrends())
         .thenReturn(List.of(new Trend("보그", 100, 10, Instant.EPOCH, List.of(TECH))));
     when(naver.interest(any(), any())).thenReturn(Map.of());
-    when(naver.sources("보그")).thenReturn(List.of(SOURCE));
+    when(naver.sources("보그 기술")).thenReturn(List.of(SOURCE));
     when(gpt.analyze(eq(TECH), any(), any()))
         .thenReturn(
             IntStream.rangeClosed(1, 3)
@@ -191,6 +193,8 @@ class TrendIdeaServiceTest {
     service.collect(DATE);
 
     verify(naver).interest(List.of("백화점", "보그"), DATE.minusDays(1));
+    verify(naver).sources("백화점 패션");
+    verify(naver).sources("보그 패션");
     verify(naver).interest(List.of("보드게임"), DATE.minusDays(1));
     var snapshots = ArgumentCaptor.forClass(Response.class);
     verify(store, org.mockito.Mockito.times(6)).save(snapshots.capture());
@@ -225,10 +229,10 @@ class TrendIdeaServiceTest {
     when(serpApi.koreanTrends())
         .thenReturn(List.of(new Trend("보그", 100, 10, Instant.EPOCH, List.of(TECH))));
     when(naver.interest(any(), any())).thenReturn(Map.of());
-    when(naver.sources("보그")).thenReturn(List.of(SOURCE));
+    when(naver.sources("보그 기술")).thenReturn(List.of(SOURCE));
     var idea = mock(CardNewsIdea.class);
     when(idea.keyword()).thenReturn("보그");
-    when(idea.picks()).thenReturn(List.of(2));
+    when(idea.picks()).thenReturn(List.of(1, 2, 3));
     when(gpt.analyze(eq(TECH), any(), any()))
         .thenReturn(
             List.of(
@@ -249,6 +253,38 @@ class TrendIdeaServiceTest {
     service.collect(DATE);
 
     verify(store, org.mockito.Mockito.never()).save(any());
+  }
+
+  @Test
+  void savesAllEighteenCombinationsWhenSerpApiAndOpenAiFailAndEachCategoryHasHistory() {
+    when(store.claim(DATE)).thenReturn(true);
+    when(serpApi.koreanTrends()).thenThrow(new IllegalStateException("SerpApi unavailable"));
+    when(store.recentKeywords(org.mockito.ArgumentMatchers.anyInt(), eq(DATE)))
+        .thenReturn(List.of("과거 키워드"));
+    when(naver.interest(any(), any())).thenReturn(Map.of());
+    when(naver.sources(org.mockito.ArgumentMatchers.startsWith("과거 키워드 "))).thenReturn(List.of());
+    when(gpt.analyze(any(), any(), any()))
+        .thenThrow(new IllegalStateException("OpenAI unavailable"));
+
+    service.collect(DATE);
+
+    var snapshot = ArgumentCaptor.forClass(Response.class);
+    verify(store, org.mockito.Mockito.times(18)).save(snapshot.capture());
+    assertThat(snapshot.getAllValues())
+        .extracting(result -> result.categoryId() + ":" + result.ideaType())
+        .doesNotHaveDuplicates();
+    assertThat(snapshot.getAllValues())
+        .allSatisfy(result -> {
+          assertThat(result.date()).isEqualTo(DATE);
+          assertThat(result.cards()).extracting(card -> card.rank()).containsExactly(1, 2, 3);
+          assertThat(result.cards()).extracting(card -> card.idea()).doesNotHaveDuplicates();
+          assertThat(result.cards())
+              .allSatisfy(card -> {
+                assertThat(card.keyword()).isEqualTo("과거 키워드");
+                assertThat(card.sources()).isEmpty();
+                assertThat(card.cardNews().idea().picks()).isEmpty();
+              });
+        });
   }
 
   private Analysis analysis(int rank, String keyword, int sourceId) {

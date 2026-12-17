@@ -50,7 +50,7 @@ class TrendIdeasIntegrationTest {
   @Autowired RegisterUserUseCase users;
 
   @Test
-  void readsLatestPostgresSnapshotEvenWhenTheNextAnalysisFails() throws Exception {
+  void savesAndReadsTodaySnapshotWhenTheNextAnalysisFails() throws Exception {
     LocalDate date = LocalDate.of(2026, 12, 6);
     when(serpApi.koreanTrends())
         .thenReturn(
@@ -59,11 +59,12 @@ class TrendIdeasIntegrationTest {
                     "갤럭시", 2000, 300, Instant.EPOCH, List.of(new Category(18, "Technology")))));
     when(naver.interest(any(), any()))
         .thenReturn(Map.of("갤럭시", List.of(new Interest(date.minusDays(1), 100))));
-    when(naver.sources("갤럭시"))
+    when(naver.sources("갤럭시 기술"))
         .thenReturn(
             List.of(
                 new Source("news", "갤럭시 소식", "발췌문", "https://example.com/galaxy"),
-                new Source("blog", "갤럭시 반응", "반응", "https://example.com/reaction")));
+                new Source("blog", "갤럭시 반응", "반응", "https://example.com/reaction"),
+                new Source("cafearticle", "갤럭시 후기", "후기", "https://example.com/review")));
     UUID toolUser =
         users
             .register(new RegisterUserCommand("DEV_AI", "PRACTICAL_TOOL", LocalTime.NOON, false))
@@ -109,7 +110,7 @@ class TrendIdeasIntegrationTest {
                             "검색이 느는 중",
                             "정보 확인부터",
                             "“공식 발표는?”",
-                            List.of(2),
+                            List.of(2, 1, 3),
                             "알림부터",
                             "교체를 고민하는 사람",
                             List.of(
@@ -131,7 +132,7 @@ class TrendIdeasIntegrationTest {
                 .param("categoryId", "18")
                 .with(jwt().jwt(token -> token.subject(toolUser.toString()))))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.date").value("2026-12-06"))
+        .andExpect(jsonPath("$.date").value(date.plusDays(1).toString()))
         .andExpect(jsonPath("$.cards[0].keyword").value("갤럭시"))
         .andExpect(jsonPath("$.cards[0].aiAnalysis.rank").value(1))
         .andExpect(jsonPath("$.cards[0].aiAnalysis.idea").value("아이디어"))
@@ -142,7 +143,9 @@ class TrendIdeasIntegrationTest {
                 .param("categoryId", "18")
                 .with(jwt().jwt(token -> token.subject(memeUser.toString()))))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.cards[0].aiAnalysis.idea").value("갤럭시 밈 만들기"));
+        .andExpect(jsonPath("$.date").value(date.plusDays(1).toString()))
+        .andExpect(jsonPath("$.cards.length()").value(3))
+        .andExpect(jsonPath("$.cards[0].aiAnalysis.idea").value("짤 문구 만들기"));
     mvc.perform(
             get("/api/v1/trend-ideas/card-news/detail")
                 .param("categoryId", "18")
@@ -187,6 +190,7 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.slides[2].heading").value("아이디어"))
         .andExpect(jsonPath("$.ideas[0].image_key").value("DEV_AI"))
         .andExpect(jsonPath("$.ideas[0].main_text1").value("갤럭시,"))
+        .andExpect(jsonPath("$.ideas[0].picks.length()").value(3))
         .andExpect(jsonPath("$.ideas[0].picks[0]").value(2))
         .andExpect(jsonPath("$.card.sources[1].url").value("https://example.com/reaction"));
     mvc.perform(

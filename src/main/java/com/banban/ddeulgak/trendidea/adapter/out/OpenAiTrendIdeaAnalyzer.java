@@ -100,8 +100,8 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       - reason_text2: 22자 이하, 그 결과 벌어지는 일을 쓰고 ~는 중으로 끝맺음
       - conclusion: 16자 이하, 지금 만들 이유 한마디
       - headline: 14자 이하, 사람들의 반응 요약, 속마음은 “ ”로 감쌈
-      - picks: 인용 기준을 통과한 sourceIds 중 사용자 반응을 직접 보여주는 서로 다른 ID 최대 3개
-      - 반응을 뒷받침하는 자료가 없으면 picks는 빈 배열 사용
+      - picks: 인용 기준을 통과한 sourceIds 중 사용자 반응을 직접 보여주는 서로 다른 ID 정확히 3개
+      - 반응 자료가 부족하면 관련 없는 자료나 존재하지 않는 ID로 채우지 않음
       - action_title: 13자 이하, 만들기 쉬워 보이는 첫 작업 제시
       - target: 24자 이하, 누구의 어떤 불편인지 보이게 쓰고 사람으로 끝맺음
       - features: 정확히 3개, name 12자 이하, desc 24자 이하, desc는 ~하기 또는 명사로 끝맺음
@@ -120,7 +120,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       - 키워드가 이름의 일부로 겹치거나 의미가 다른 동명이인·동음이의어 자료는 제외
       - 예를 들어 뷰티·패션에서 패션 매체 보그를 분석할 때 렌더보그라는 농구 선수의 프로필은 제외
       - 카드의 배경, 반응, 불편 중 하나 이상을 직접 뒷받침하는 자료만 sourceIds에 포함
-      - 관련성이 모호하면 제외. 남은 자료가 없으면 sourceIds와 picks는 빈 배열로 반환하고 근거 부족을 명시
+      - 관련성이 모호하면 제외. 뒷받침할 자료가 부족한 사실이나 반응은 단정하지 않음
       - sourceIds에는 해당 후보의 sourcesById에 있는 숫자 키만 사용
       - 아래 형식의 JSON 객체만 반환
       {"rankings":[{"rank":1,"keyword":"원문","background":"급상승 배경",
@@ -240,7 +240,15 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
     ideaFields.put("image_key", Map.of("type", "string", "enum", List.of(imageKey)));
     ideaFields.put(
         "picks",
-        Map.of("type", "array", "maxItems", 3, "items", Map.of("type", "integer", "minimum", 1)));
+        Map.of(
+            "type",
+            "array",
+            "minItems",
+            3,
+            "maxItems",
+            3,
+            "items",
+            Map.of("type", "integer", "minimum", 1)));
     ideaFields.put(
         "features",
         Map.of(

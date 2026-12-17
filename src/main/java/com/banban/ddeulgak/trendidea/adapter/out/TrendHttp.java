@@ -42,6 +42,19 @@ final class TrendHttp {
     }
   }
 
+  static String logValue(String value, String... credentials) {
+    if (value == null || value.isBlank()) {
+      return "unavailable";
+    }
+    for (String credential : credentials) {
+      if (!credential.isEmpty()) {
+        value = value.replace(credential, "[redacted]");
+      }
+    }
+    value = value.replaceAll("[\\p{Cntrl}]+", " ").strip();
+    return value.length() <= 500 ? value : value.substring(0, 500) + "…";
+  }
+
   static JsonNode array(JsonNode response, String field, String provider) {
     JsonNode array = response.path(field);
     if (!array.isArray()) {

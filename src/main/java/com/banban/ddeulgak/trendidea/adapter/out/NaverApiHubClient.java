@@ -20,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.HtmlUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -93,13 +94,18 @@ class NaverApiHubClient implements NaverEvidence {
     Set<String> seenUrls = new HashSet<>();
     Set<List<String>> seenContent = new HashSet<>();
     for (String type : List.of("news", "blog", "cafearticle")) {
+      int display = type.equals("news") ? 5 : 8;
       JsonNode response =
           requestJson(
               "NAVER " + type,
               () ->
                   client
                       .get()
-                      .uri("/search/v1/{type}?query={keyword}&display=5&sort=sim", type, keyword)
+                      .uri(
+                          "/search/v1/{type}?query={keyword}&display={display}&sort=sim",
+                          type,
+                          keyword,
+                          display)
                       .accept(MediaType.APPLICATION_JSON)
                       .headers(this::authenticate)
                       .retrieve()
@@ -128,14 +134,24 @@ class NaverApiHubClient implements NaverEvidence {
   }
 
   private JsonNode requestJson(String provider, Supplier<ResponseEntity<byte[]>> call) {
-    ResponseEntity<byte[]> response = TrendHttp.request(provider, call);
+    ResponseEntity<byte[]> response =
+        TrendHttp.request(
+            provider,
+            () -> {
+              try {
+                return call.get();
+              } catch (RestClientResponseException exception) {
+                throw naverError(provider, exception);
+              }
+            });
     byte[] body = response.getBody();
     if (body == null || body.length == 0) {
       throw new IllegalStateException(
           provider + " returned an empty response (HTTP " + response.getStatusCode().value() + ")");
     }
+    JsonNode payload;
     try {
-      return json.readTree(body);
+      payload = json.readTree(body);
     } catch (JacksonException exception) {
       throw new IllegalStateException(
           provider
@@ -145,6 +161,52 @@ class NaverApiHubClient implements NaverEvidence {
               + response.getHeaders().getContentType()
               + ")");
     }
+    String details = errorDetails(payload);
+    if (details != null) {
+      throw new IllegalStateException(
+          provider + " HTTP " + response.getStatusCode().value() + " (" + details + ")");
+    }
+    return payload;
+  }
+
+  private IllegalStateException naverError(String provider, RestClientResponseException exception) {
+    String status = provider + " HTTP " + exception.getStatusCode().value();
+    try {
+      String details = errorDetails(json.readTree(exception.getResponseBodyAsByteArray()));
+      return new IllegalStateException(
+          status + " (" + (details == null ? "no recognized NAVER error details" : details) + ")");
+    } catch (JacksonException ignored) {
+      return new IllegalStateException(status + " (no JSON error details)");
+    }
+  }
+
+  private String errorDetails(JsonNode error) {
+    if (error == null || !error.isObject()) {
+      return null;
+    }
+    JsonNode gateway = error.path("error");
+    if (gateway.isObject()) {
+      return "code="
+          + logValue(gateway, "errorCode")
+          + ", message="
+          + logValue(gateway, "message")
+          + ", details="
+          + logValue(gateway, "details");
+    }
+    if (error.has("errMsg") || error.has("errId")) {
+      return "errId=" + logValue(error, "errId") + ", errMsg=" + logValue(error, "errMsg");
+    }
+    if (error.has("errorCode") || error.has("errorMessage")) {
+      return "code="
+          + logValue(error, "errorCode")
+          + ", message="
+          + logValue(error, "errorMessage");
+    }
+    return null;
+  }
+
+  private String logValue(JsonNode error, String field) {
+    return TrendHttp.logValue(error.path(field).asText(null), clientId, clientSecret);
   }
 
   private void authenticate(HttpHeaders headers) {

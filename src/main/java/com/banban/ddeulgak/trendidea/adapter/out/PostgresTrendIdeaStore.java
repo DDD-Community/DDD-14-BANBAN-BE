@@ -112,6 +112,25 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
   }
 
   @Override
+  public Optional<Response> previousCards(int categoryId, String ideaType, LocalDate before) {
+    return jdbc
+        .query(
+            """
+            SELECT payload FROM trend_idea_snapshot
+            WHERE category_id = ? AND idea_type = ? AND run_date < ?
+              AND jsonb_array_length(payload -> 'cards') > 0
+            ORDER BY (jsonb_array_length(payload -> 'cards') >= 3) DESC, run_date DESC
+            LIMIT 1
+            """,
+            (result, row) -> json.readValue(result.getString("payload"), Response.class),
+            categoryId,
+            ideaType,
+            before)
+        .stream()
+        .findFirst();
+  }
+
+  @Override
   public Optional<Response> latest(int categoryId, String ideaType) {
     return jdbc
         .query(

@@ -89,13 +89,18 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
   @Override
   public void collect(LocalDate date) {
     if (!store.claim(date)) {
-      log.info("Trend idea batch skipped for date {}: already claimed", date);
       return;
     }
-    log.info("Trend idea batch started for date {}", date);
     Map<Integer, Category> categories = new LinkedHashMap<>();
     Map<Integer, Map<String, Trend>> groups = new HashMap<>();
-    for (Trend trend : trending.koreanTrends().stream().sorted(PRIORITY).toList()) {
+    List<Trend> trends;
+    try {
+      trends = trending.koreanTrends();
+    } catch (RuntimeException exception) {
+      log.error("Trend keyword collection failed for date {} ({})", date, exception.getMessage());
+      trends = List.of();
+    }
+    for (Trend trend : trends.stream().sorted(PRIORITY).toList()) {
       for (Category inputCategory : trend.categories()) {
         var mapped = TrendCategory.fromSerpApi(inputCategory.id());
         if (mapped.isEmpty()) {
@@ -114,103 +119,78 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
       }
     }
 
-    var keywords = popularKeywords(date, groups);
-    store.savePopularKeywords(keywords);
-    log.info(
-        "Trend keyword snapshot saved for date {}: counts by category {}",
-        date,
-        keywords.categories().stream()
-            .collect(
-                java.util.stream.Collectors.toMap(
-                    CategoryKeywords::categoryId, category -> category.keywords().size())));
+    store.savePopularKeywords(popularKeywords(date, groups));
 
-    for (int categoryId : SUPPORTED_CATEGORY_IDS) {
-      if (!groups.containsKey(categoryId)) {
-        List<String> previous = store.recentKeywords(categoryId, date);
-        if (!previous.isEmpty()) {
-          Category category = TrendCategory.find(categoryId).orElseThrow().category();
-          Map<String, Trend> fallback = new LinkedHashMap<>();
-          for (String keyword : previous) {
-            fallback.putIfAbsent(keyword, new Trend(keyword, 0, 0, null, List.of(category)));
-          }
-          groups.put(categoryId, fallback);
-          categories.put(categoryId, category);
-          log.info(
-              "Trend idea category {} for date {} uses {} historical keywords",
-              categoryId,
-              date,
-              fallback.size());
-        } else {
-          log.info(
-              "Trend idea category {} skipped for date {}: no current or historical keywords",
-              categoryId,
-              date);
-        }
-      }
-    }
-
-    int saved = 0;
-    int failed = 0;
     Map<String, List<Source>> sources = new HashMap<>();
-    for (Category category : categories.values()) {
-      try {
-        log.info(
-            "Trend evidence collection started for date {} category {} ({} candidates)",
-            date,
-            category.id(),
-            groups.get(category.id()).size());
-        var evidence =
-            collectEvidence(List.copyOf(groups.get(category.id()).values()), date, sources);
-        for (IdeaType ideaType : IdeaType.values()) {
-          log.info(
-              "Trend idea analysis started for date {} category {} type {}",
+    for (int categoryId : SUPPORTED_CATEGORY_IDS) {
+      TrendCategory trendCategory = TrendCategory.find(categoryId).orElseThrow();
+      Category category = categories.getOrDefault(categoryId, trendCategory.category());
+      List<String> history = store.recentKeywords(categoryId, date);
+      var candidates = groups.getOrDefault(categoryId, Map.of());
+      List<Trend> inputs =
+          candidates.isEmpty()
+              ? history.stream()
+                  .distinct()
+                  .map(keyword -> new Trend(keyword, 0, 0, null, List.of(category)))
+                  .toList()
+              : List.copyOf(candidates.values());
+      Map<String, TrendEvidence> evidence = Map.of();
+      if (!inputs.isEmpty()) {
+        try {
+          evidence = collectEvidence(inputs, date, trendCategory.searchLabel(), sources);
+        } catch (RuntimeException exception) {
+          log.error(
+              "Trend evidence collection failed for date {} category {} ({})",
               date,
-              category.id(),
-              ideaType);
-          String stage = "analysis";
-          try {
-            List<Card> cards = analyze(category, ideaType, evidence);
-            stage = "save";
-            store.save(new Response(category.id(), category.name(), date, cards, ideaType.name()));
-            saved++;
-            log.info(
-                "Trend idea cards saved for date {} category {} type {} ({} cards)",
-                date,
-                category.id(),
-                ideaType,
-                cards.size());
-          } catch (RuntimeException exception) {
-            failed++;
-            log.error(
-                "Trend idea {} failed for date {} category {} type {} ({}: {})",
-                stage,
-                date,
-                category.id(),
-                ideaType,
-                exception.getClass().getSimpleName(),
-                exception.getMessage());
-          }
+              categoryId,
+              exception.getMessage());
         }
-      } catch (RuntimeException exception) {
-        failed += IdeaType.values().length;
-        log.error(
-            "Trend evidence collection failed for date {} category {} ({})",
-            date,
-            category.id(),
-            exception.getMessage());
+      }
+      for (IdeaType ideaType : IdeaType.values()) {
+        try {
+          List<Card> cards = List.of();
+          if (!evidence.isEmpty()) {
+            try {
+              cards = analyze(category, ideaType, evidence);
+            } catch (RuntimeException exception) {
+              log.error(
+                  "Trend idea analysis failed for date {} category {} type {} ({}: {})",
+                  date,
+                  categoryId,
+                  ideaType,
+                  exception.getClass().getSimpleName(),
+                  exception.getMessage());
+            }
+          }
+          if (cards.isEmpty()) {
+            List<Card> previous =
+                store
+                    .previousCards(categoryId, ideaType.name(), date)
+                    .map(Response::cards)
+                    .orElse(List.of());
+            cards = HistoricalTrendCards.complete(categoryId, ideaType, previous, history);
+          }
+          if (!cards.isEmpty()) {
+            store.save(new Response(categoryId, category.name(), date, cards, ideaType.name()));
+          }
+        } catch (RuntimeException exception) {
+          log.error(
+              "Trend idea fallback or save failed for date {} category {} type {} ({}: {})",
+              date,
+              categoryId,
+              ideaType,
+              exception.getClass().getSimpleName(),
+              exception.getMessage());
+        }
       }
     }
-    int skipped = (SUPPORTED_CATEGORY_IDS.size() - categories.size()) * IdeaType.values().length;
-    log.info(
-        "Trend idea batch finished for date {} ({} saved, {} failed, {} skipped combinations)",
-        date,
-        saved,
-        failed,
-        skipped);
   }
 
   private Map<String, TrendEvidence> collectEvidence(
-      List<Trend> candidates, LocalDate date, Map<String, List<Source>> sources) {
+      List<Trend> candidates,
+      LocalDate date,
+      String searchLabel,
+      Map<String, List<Source>> sources) {
     var interest =
         naver.interest(candidates.stream().map(Trend::keyword).toList(), date.minusDays(1));
     Map<String, TrendEvidence> evidence = new LinkedHashMap<>();
@@ -221,7 +201,7 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
           new TrendEvidence(
               candidate,
               interest.getOrDefault(keyword, List.of()),
-              sources.computeIfAbsent(keyword, naver::sources)));
+              sources.computeIfAbsent(keyword + " " + searchLabel, naver::sources)));
     }
 
     return evidence;
@@ -311,8 +291,14 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     if (picks == null) {
       throw invalidAnalysis(rank, "cardNews.idea.picks is missing");
     }
-    if (picks.size() > 3) {
-      throw invalidAnalysis(rank, "cardNews.idea.picks contains more than 3 IDs");
+    if (picks.size() != 3) {
+      throw invalidAnalysis(
+          rank,
+          "cardNews.idea.picks must have exactly 3 IDs (received "
+              + picks.size()
+              + ", collected sources "
+              + candidate.sources().size()
+              + ")");
     }
     if (new HashSet<>(picks).size() != picks.size()) {
       throw invalidAnalysis(rank, "cardNews.idea.picks contains duplicate IDs");

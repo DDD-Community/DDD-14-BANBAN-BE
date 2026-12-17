@@ -17,6 +17,8 @@ public interface TrendIdeaStore {
 
   List<String> recentKeywords(int categoryId, LocalDate before);
 
+  Optional<Response> previousCards(int categoryId, String ideaType, LocalDate before);
+
   Optional<Response> latest(int categoryId, String ideaType);
 
   Optional<Response> find(int categoryId, LocalDate date, String ideaType);
