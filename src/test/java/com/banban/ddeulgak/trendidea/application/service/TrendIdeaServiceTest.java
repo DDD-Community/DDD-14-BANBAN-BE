@@ -419,6 +419,30 @@ class TrendIdeaServiceTest {
                 new Supplement(third, List.of(1))));
   }
 
+  @Test
+  void retriesCardAnalysisOnceAndUsesTheSuccessfulResponse() {
+    when(store.claim(DATE)).thenReturn(true);
+    when(serpApi.koreanTrends())
+        .thenReturn(List.of(new Trend("키워드1", 100, 10, Instant.EPOCH, List.of(TECH))));
+    select(TECH, "키워드1", "키워드2", "키워드3");
+    when(naver.sources(any())).thenReturn(List.of(SOURCE));
+    when(gpt.analyze(eq(TECH), eq(IdeaType.MONETIZATION), any(), any()))
+        .thenThrow(new IllegalStateException("finish_reason=length"))
+        .thenReturn(
+            List.of(analysis(1, "키워드1", 1), analysis(2, "키워드2", 1), analysis(3, "키워드3", 1)));
+
+    service.collect(DATE);
+
+    verify(gpt, org.mockito.Mockito.times(2))
+        .analyze(eq(TECH), eq(IdeaType.MONETIZATION), any(), any());
+    verify(naver).sources("키워드1 기술");
+    verify(store, org.mockito.Mockito.never()).previousCards(TECH.id(), "MONETIZATION", DATE);
+    var snapshot = ArgumentCaptor.forClass(Response.class);
+    verify(store).save(snapshot.capture());
+    assertThat(snapshot.getValue().ideaType()).isEqualTo("MONETIZATION");
+    assertThat(snapshot.getValue().cards()).hasSize(3);
+  }
+
   private Analysis analysis(int rank, String keyword, int sourceId) {
     return new Analysis(
         rank,

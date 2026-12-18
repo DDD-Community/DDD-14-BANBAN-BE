@@ -11,6 +11,7 @@ import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas;
 import com.banban.ddeulgak.trendidea.application.port.out.NaverEvidence;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.Analysis;
+import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.RecentIdea;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaStore;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendingSearches;
 import com.banban.ddeulgak.user.application.port.in.GetUserPreferenceUseCase;
@@ -166,20 +167,8 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
       }
       for (IdeaType ideaType : IdeaType.values()) {
         try {
-          List<Card> cards = List.of();
-          if (!evidence.isEmpty()) {
-            try {
-              cards = analyze(category, ideaType, date, evidence);
-            } catch (RuntimeException exception) {
-              log.error(
-                  "Trend idea analysis failed for date {} category {} type {} ({}: {})",
-                  date,
-                  categoryId,
-                  ideaType,
-                  exception.getClass().getSimpleName(),
-                  exception.getMessage());
-            }
-          }
+          List<Card> cards =
+              evidence.isEmpty() ? List.of() : analyzeWithRetry(category, ideaType, date, evidence);
           if (cards.isEmpty()) {
             List<Card> previous =
                 store
@@ -383,14 +372,38 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     }
   }
 
-  private List<Card> analyze(
+  private List<Card> analyzeWithRetry(
       Category category, IdeaType ideaType, LocalDate date, Map<String, TrendEvidence> evidence) {
-    List<Analysis> rankings =
-        analyzer.analyze(
-            category,
+    List<RecentIdea> recentIdeas = store.recentIdeas(category.id(), ideaType.name(), date);
+    int maxAttempts = 2;
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return analyze(category, ideaType, evidence, recentIdeas);
+      } catch (RuntimeException exception) {
+        log.error(
+            "Trend idea analysis failed for date {} category {} type {} attempt {}/{} ({}: {})",
+            date,
+            category.id(),
             ideaType,
-            List.copyOf(evidence.values()),
-            store.recentIdeas(category.id(), ideaType.name(), date));
+            attempt,
+            maxAttempts,
+            exception.getClass().getSimpleName(),
+            exception.getMessage());
+        if (Thread.currentThread().isInterrupted()) {
+          break;
+        }
+      }
+    }
+    return List.of();
+  }
+
+  private List<Card> analyze(
+      Category category,
+      IdeaType ideaType,
+      Map<String, TrendEvidence> evidence,
+      List<RecentIdea> recentIdeas) {
+    List<Analysis> rankings =
+        analyzer.analyze(category, ideaType, List.copyOf(evidence.values()), recentIdeas);
     int expectedCount = TrendIdeaAnalyzer.TOP_CARD_COUNT;
     if (rankings == null || rankings.size() != expectedCount) {
       throw new IllegalStateException(
@@ -401,7 +414,7 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
               + ")");
     }
     Set<Integer> ranks = new HashSet<>();
-    Map<String, Set<String>> ideasByKeyword = new HashMap<>();
+    Set<String> rankedKeywords = new HashSet<>();
     List<Card> cards = new ArrayList<>();
     for (Analysis analysis : rankings) {
       TrendEvidence candidate = evidence.get(analysis.keyword());
@@ -416,10 +429,8 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
         throw invalidAnalysis(rank, "rank is duplicated");
       }
       validateAnalysisText(analysis);
-      if (!ideasByKeyword
-          .computeIfAbsent(analysis.keyword(), keyword -> new HashSet<>())
-          .add(analysis.idea().strip())) {
-        throw invalidAnalysis(rank, "idea is duplicated for the keyword");
+      if (!rankedKeywords.add(analysis.keyword())) {
+        throw invalidAnalysis(rank, "keyword is duplicated");
       }
       List<Integer> sourceIds = verifiedSourceIds(analysis, candidate);
       if (rank <= TrendIdeaAnalyzer.TOP_CARD_COUNT) {
