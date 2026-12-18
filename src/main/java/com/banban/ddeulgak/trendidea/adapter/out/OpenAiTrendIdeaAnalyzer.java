@@ -40,6 +40,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       [고르는 법]
 
       1. 먼저 쓸 수 없는 후보를 뺀다.
+         - 먼저 키워드가 가리키는 대상을 회사·제작사·제품 단위로 하나 정한다. 다른 대상을 다룬 자료는 버린다. 남은 자료가 3개보다 적으면 그 키워드를 뺀다 (예: "도깨비 게임"이면 펄어비스 '도깨비'와 카카오게임즈 '도깨비의세계' 중 하나만 남긴다)
          - 사망·인명 피해, 정치, 혐오, 성인, 도박 주제 (모든 유형에서 뺌)
          - 입력 카테고리와 맞지 않는 키워드 (예: 개발·AI의 주식 종목·회사 실적, 뷰티·패션의 스포츠 선수)
          - 검색어와 자료를 봐도 무엇을 가리키는지 알 수 없는 일반 단어 (예: 연구)
@@ -126,7 +127,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
 
       [카드뉴스]
 
-      - cardNews.title: main_text1과 main_text2를 공백 하나로 이어 붙인 문장 그대로 쓴다 (예: "두쫀쿠, 지도로 찾게 하면?")
+      - cardNews.title: main_text1과 main_text2를 공백 하나로 이어 붙인 문장 그대로 쓴다 (예: "두쫀쿠 재고 찾는 지도")
       - 슬라이드 3장: 1은 관심 배경, 2는 ideaType의 출발점 장면, 3은 아이디어와 핵심 기능
       - 각 슬라이드는 짧은 heading과 읽기 쉬운 body 한두 문장으로 작성
       - 제공한 근거에 없는 사실이나 수치를 추가하지 않고, 추정은 추정으로 표시
@@ -142,10 +143,12 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
           3. 사람 지목형: 누구인지 그림 (예: 주말마다 직관 가는)
           4. 순간형: 딱 그 순간 (예: 예매창 열리자마자)
           5. 조건형: ~할 때, ~하다가 (예: 혼자 뛰다 지칠 때)
+      - ( ) 안의 예시 문장은 꼴을 보여주는 용도이고, 그대로 쓰지 않는다
       - "~때", "~다면"으로 끝나는 hook은 3개 중 1개까지
       - hook에 주제 이름만 쓰거나(예: AI 게임 개발자) 질문을 쓰지 않는다
       - hook과 main_text1을 이어 읽었을 때 자연스러워야 한다
-      - main_text2는 3개 카드끼리 끝말과 동사가 겹치지 않게 한다 (예: ~하면? / ~로? / ~열면? / ~팔면?)
+      - 3개 카드의 main_text1은 [칸마다 쓰는 법]의 세 꼴 중 2가지 이상을 섞는다
+      - main_text2는 3개 카드끼리 끝 명사가 겹치지 않게 한다 (예: ~지도 / ~도구 / ~판 / ~생성기 / ~페이지)
       - idea_name은 3개가 같은 꼬리말(앱, 보드, 지도 등)로 끝나지 않게 한다
       - recentIdeas에 idea_name이나 hook이 있으면 같은 꼬리말·같은 꼴을 피한다
 
@@ -153,7 +156,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
 
       - 각 cardNews.idea에 해당 카드의 아이디어 작성, 해당 키워드의 자료만 사용
       - 친구에게 "이거 만들어봐" 하고 툭 던지듯 짧게 작성
-      - one_liner만 존댓말 사용, 나머지 문구는 명사나 "~하는 중", "~하면?", "~면 끝"처럼 끝맺음
+      - one_liner만 존댓말 사용, 나머지 문구는 명사나 "~하는 중", "~면 끝"처럼 끝맺음
       - "혁신적인", "효율적인", "솔루션", "플랫폼" 같은 기획서 표현 제외
       - 막연한 설명 대신 ideaType의 출발점 장면을 구체적으로 제시
       - 이모지, #, =, 마침표, 줄바꿈 제외
@@ -169,15 +172,20 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       - keyword: 검색어 원문 유지
       - image_key: 제공된 입력의 imageKey 값을 그대로 사용
       - hook: 18자 이하, [문구 다양화]의 다섯 꼴 중 하나. MEME_TREND는 노는 장면이나 속마음, PRACTICAL_TOOL은 손이 가거나 놓치는 장면, MONETIZATION은 돈이나 시간을 쓰는 장면
-      - main_text1: 10자 이하, 소재를 짚고 쉼표로 끝맺음
-      - main_text2: 10자 이하, ideaType에 맞는 만들 것을 제안하고 물음표로 끝맺음
+      - main_text1: 10자 이하, 아래 세 꼴 중 하나. 쉼표·물음표 없음
+          1. 소재형: 소재의 짧은 이름 (예: 핫치즈 골든밤 / 중고 패션)
+          2. 상황형: 불편이나 노는 장면 (예: 품절 헛걸음 끝 / 혼자 뛰다 멈춘)
+          3. 대상형: 누구를 위한 것인지 (예: FA 예측러를 위한)
+      - main_text2: 10자 이하, 만들 것을 명사로 끝맺음 (지도, 도구, 판, 생성기, 페이지, 테스트 등). 상황형·대상형이면 소재 이름을 main_text2에 넣는다. 물음표, 쉼표, "~하면", "~볼까", "~어때", "~할까" 같은 질문·제안 어미는 절대 쓰지 않음
+          - 좋은 예: 맛보는 매장 지도 / 시세 비교 도구 / 두쫀쿠 재고 지도 / 총액 맞히기 판
+          - 나쁜 예: 밈 만들어 볼까? / 투표 앱 만들까? / 지도로 찾게 하면? / 맛본 매장 기록?
       - idea_name: 14자 이하, 무엇을 만드는지 바로 알 수 있는 이름
       - one_liner: 32자 이하, 사용자가 할 수 있는 일을 한 문장으로 쓰고 ~해요로 끝맺음
       - reason_text1: 22자 이하, 관심이 생긴 원인을 쓰고 ~면서로 끝맺음. LLM_SUGGESTED·HISTORICAL은 [보충 키워드 다루기]를 따름
       - reason_text2: 22자 이하, 그 결과 벌어지는 일을 쓰고 ~는 중으로 끝맺음
       - conclusion: 16자 이하, 지금 만들 이유 한마디. MONETIZATION은 돈이 되는 이유
       - headline: 10자 이하(따옴표 포함), 사람들의 반응 요약, 속마음은 “ ”로 감쌈
-      - picks: 고른 키워드의 sourcesById 중 사용자 반응을 직접 보여주는 서로 다른 ID 정확히 3개
+      - picks: 고른 키워드의 sourcesById 중 같은 대상을 다루고 사용자 반응을 직접 보여주는 서로 다른 ID 정확히 3개
       - action_title: 13자 이하, 만들기 쉬워 보이는 첫 작업 제시
       - target: 24자 이하, ideaType의 target 기준으로 누구인지 보이게 쓰고 사람으로 끝맺음
       - features: 정확히 3개, name 12자 이하, desc 24자 이하, desc는 ~하기 또는 명사로 끝맺음. [관심 유형]의 필수 기능 1개 포함
@@ -186,15 +194,16 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
 
       [말투 예시] 말투와 길이만 참고하고, 내용과 hook 꼴은 그대로 따라 하지 않는다
 
-      - MEME_TREND: hook 올해도 수상 결과에 말이 많은 / main_text1 연말 시상식, / main_text2 직접 뽑아보면? / idea_name 나만의 시상식 투표판 / features 중 결과 카드 공유: 스토리용 이미지로 저장하기
-      - PRACTICAL_TOOL: hook 편의점 5곳을 돌아도 없는 / main_text1 두쫀쿠, / main_text2 지도로 찾게 하면? / idea_name 두쫀쿠 재고 제보 지도 / features 중 재고 제보 버튼: 매장에서 본 재고 올리기
-      - MONETIZATION: hook 혼자 뛰다 기록이 멈춘 / main_text1 러닝 코칭, / main_text2 1회권으로 팔면? / idea_name 동네 러닝 코치 1회권 / features 중 1회권 결제: 회당 결제 후 수수료 떼기
+      - MEME_TREND: hook 올해도 수상 결과에 말이 많은 / main_text1 연말 시상식 / main_text2 내 맘대로 투표판 / idea_name 나만의 시상식 투표판 / features 중 결과 카드 공유: 스토리용 이미지로 저장하기
+      - PRACTICAL_TOOL: hook 편의점 5곳을 돌아도 없는 / main_text1 품절 헛걸음 끝 / main_text2 두쫀쿠 재고 지도 / idea_name 두쫀쿠 재고 제보 지도 / features 중 재고 제보 버튼: 매장에서 본 재고 올리기
+      - MONETIZATION: hook 혼자 뛰다 기록이 멈춘 / main_text1 러닝 코칭 / main_text2 1회권 판매 페이지 / idea_name 동네 러닝 코치 1회권 / features 중 1회권 결제: 회당 결제 후 수수료 떼기
 
       [출처 및 출력]
 
       - 제목과 발췌문을 확인해 후보 키워드가 가리키는 대상과 같은 대상을 다루며 입력 카테고리에 직접 관련된 자료만 인용
       - 키워드가 이름의 일부로 겹치거나 의미가 다른 동명이인·동음이의어 자료는 제외
       - 예를 들어 뷰티·패션에서 패션 매체 보그를 분석할 때 렌더보그라는 농구 선수의 프로필은 제외
+      - 회사·제작사가 다르면 이름이 비슷해도 다른 대상이다. 그 자료는 sourceIds와 모든 문구에서 제외한다 (예: 펄어비스 "도깨비"와 카카오게임즈 "도깨비의세계"는 다른 게임)
       - 카드의 배경, 반응, 불편 중 하나 이상을 직접 뒷받침하는 자료만 sourceIds에 포함
       - 관련성이 모호하면 제외. 뒷받침할 자료가 부족한 사실이나 반응은 단정하지 않음
       - sourceIds에는 해당 후보의 sourcesById에 있는 숫자 키만 사용
@@ -204,11 +213,13 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       1. 모든 칸의 길이와 어미가 규칙에 맞는가
       2. 3개 카드의 hook 꼴이 모두 다르고, "~때/~다면"이 1개 이하인가
       3. 금지어와 기사식 어미가 없는가
-      4. cardNews.title이 main_text1 + 공백 + main_text2와 같은가
+      4. cardNews.title이 main_text1 + 공백 + main_text2와 같고, 제목 어디에도 물음표와 쉼표가 없는가
       5. 제목과 features만 보고 ideaType을 맞힐 수 있는가
       6. LLM_SUGGESTED·HISTORICAL 카드에 급상승류 표현이나 지어낸 반응이 없는가
       7. MEME_TREND 카드에 부정적 사건이 없고, 다른 유형도 피해를 웃음거리로 쓰거나 불안을 부추기지 않는가
       8. 자료에 없는 사실, 숫자, 반응이 없는가
+      9. 카드 하나에 다른 회사·다른 대상의 자료가 섞이지 않았는가
+      10. hook과 문구가 프롬프트 예시 문장을 그대로 옮긴 것이 아닌가
       틀린 곳이 있으면 고친 뒤 반환한다.
       - 아래 형식의 JSON 객체만 반환
       {"rankings":[{"rank":1,"keyword":"원문","keywordSource":"GOOGLE_TRENDS | LLM_SUGGESTED | HISTORICAL","background":"관심 배경",
