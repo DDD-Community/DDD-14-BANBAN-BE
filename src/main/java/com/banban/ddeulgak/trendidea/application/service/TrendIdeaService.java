@@ -481,10 +481,10 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     if (picks == null) {
       throw invalidAnalysis(rank, "cardNews.idea.picks is missing");
     }
-    if (picks.size() != 3) {
+    if (picks.size() > 3) {
       throw invalidAnalysis(
           rank,
-          "cardNews.idea.picks must have exactly 3 IDs (received "
+          "cardNews.idea.picks must have at most 3 IDs (received "
               + picks.size()
               + ", collected sources "
               + candidate.sources().size()
