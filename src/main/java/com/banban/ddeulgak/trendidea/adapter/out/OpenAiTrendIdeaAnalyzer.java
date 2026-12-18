@@ -192,10 +192,13 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       - weekends: 혼자 첫 버전을 만드는 데 걸리는 주말 수, 1·2·3 중 하나
       - headline, action_title, reason_text2에만 칸당 최대 한 곳 **강조** 허용
 
-      [말투 예시] 말투와 길이만 참고하고, 내용과 hook 꼴은 그대로 따라 하지 않는다
+      [말투 예시] 문구의 길이와 구조만 참고한다
+      - 프롬프트의 예시와 recentIdeas는 이번 카드의 근거 자료가 아니다. 예시의 소재, 제품명, 인물명, 문구, 아이디어 이름, 기능을 복사하거나 단어만 바꿔 쓰지 않는다
+      - keyword가 가리키는 대상, 카드 제목, idea_name, 한 줄 소개, 핵심 기능이 같은 사용 장면과 아이디어를 설명해야 한다. 선택한 키워드의 자료에서 출발해 전부 새로 작성한다
+      - 예시를 제거하고 현재 키워드와 자료만 읽어도 각 필드의 소재를 이해할 수 있어야 한다. 다른 주제의 문구가 섞였으면 해당 필드를 다시 쓴다
 
       - MEME_TREND: hook 올해도 수상 결과에 말이 많은 / main_text1 연말 시상식 / main_text2 내 맘대로 투표판 / idea_name 나만의 시상식 투표판 / features 중 결과 카드 공유: 스토리용 이미지로 저장하기
-      - PRACTICAL_TOOL: hook 편의점 5곳을 돌아도 없는 / main_text1 품절 헛걸음 끝 / main_text2 두쫀쿠 재고 지도 / idea_name 두쫀쿠 재고 제보 지도 / features 중 재고 제보 버튼: 매장에서 본 재고 올리기
+      - PRACTICAL_TOOL: hook 편의점 5곳을 돌아도 없는 / main_text1 품절 헛걸음 끝 / main_text2 두쫀쿠 재고 지도 / idea_name [현재 후보의 소재와 해결 기능을 담은 새 이름] / features 중 재고 제보 버튼: 매장에서 본 재고 올리기
       - MONETIZATION: hook 혼자 뛰다 기록이 멈춘 / main_text1 러닝 코칭 / main_text2 1회권 판매 페이지 / idea_name 동네 러닝 코치 1회권 / features 중 1회권 결제: 회당 결제 후 수수료 떼기
 
       [출처 및 출력]
@@ -219,7 +222,8 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       7. MEME_TREND 카드에 부정적 사건이 없고, 다른 유형도 피해를 웃음거리로 쓰거나 불안을 부추기지 않는가
       8. 자료에 없는 사실, 숫자, 반응이 없는가
       9. 카드 하나에 다른 회사·다른 대상의 자료가 섞이지 않았는가
-      10. hook과 문구가 프롬프트 예시 문장을 그대로 옮긴 것이 아닌가
+      10. hook, 제목, idea_name, one_liner, features를 포함한 모든 생성 필드에 예시의 소재나 문구가 섞이지 않았는가
+      11. idea_name과 기능이 카드의 keyword와 같은 대상의 아이디어인지 확인했는가
       틀린 곳이 있으면 고친 뒤 반환한다.
       - 아래 형식의 JSON 객체만 반환
       {"rankings":[{"rank":1,"keyword":"원문","keywordSource":"GOOGLE_TRENDS | LLM_SUGGESTED | HISTORICAL","background":"관심 배경",
