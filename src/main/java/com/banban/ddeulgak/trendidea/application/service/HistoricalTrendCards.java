@@ -1,6 +1,7 @@
 package com.banban.ddeulgak.trendidea.application.service;
 
 import com.banban.ddeulgak.trendidea.application.domain.TrendCategory;
+import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.KeywordSource;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNews;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNewsIdea;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.Feature;
@@ -39,7 +40,8 @@ final class HistoricalTrendCards {
                 card.targetCustomer(),
                 card.coreFeatures(),
                 card.sources(),
-                card.cardNews()));
+                card.cardNews(),
+                KeywordSource.HISTORICAL.name()));
       }
     }
     if (keywords.isEmpty()) {
@@ -118,7 +120,8 @@ final class HistoricalTrendCards {
               target,
               features.stream().map(Feature::name).toList(),
               List.of(),
-              news));
+              news,
+              KeywordSource.HISTORICAL.name()));
     }
     return List.copyOf(cards);
   }

@@ -10,6 +10,19 @@ public record TrendEvidence(
     this(trend, naverInterest, sources, false);
   }
 
+  public KeywordSource keywordSource() {
+    if (naverSupplement) {
+      return KeywordSource.LLM_SUGGESTED;
+    }
+    return trend.startedAt() == null ? KeywordSource.HISTORICAL : KeywordSource.GOOGLE_TRENDS;
+  }
+
+  public enum KeywordSource {
+    GOOGLE_TRENDS,
+    LLM_SUGGESTED,
+    HISTORICAL
+  }
+
   public record Trend(
       String keyword,
       long searchVolume,

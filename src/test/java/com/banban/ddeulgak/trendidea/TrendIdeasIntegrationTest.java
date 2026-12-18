@@ -66,17 +66,29 @@ class TrendIdeasIntegrationTest {
                 new Source("news", "갤럭시 소식", "발췌문", "https://example.com/galaxy"),
                 new Source("blog", "갤럭시 반응", "반응", "https://example.com/reaction"),
                 new Source("cafearticle", "갤럭시 후기", "후기", "https://example.com/review")));
+    when(naver.supplementSources(org.mockito.ArgumentMatchers.anyString()))
+        .thenReturn(List.of(new Source("news", "신제품 소식", "기사", "https://example.com/news")));
+    when(gpt.selectSupplementKeywords(any(), any(), any(), eq(5)))
+        .thenReturn(
+            List.of(
+                new Supplement("후보1", List.of(1)),
+                new Supplement("후보2", List.of(1)),
+                new Supplement("후보3", List.of(1)),
+                new Supplement("후보4", List.of(1)),
+                new Supplement("후보5", List.of(1))));
     when(naver.supplementSources("AI 도구"))
         .thenReturn(
             List.of(
                 new Source("news", "갤럭시 발표 및 AI 도구 테스트", "기사", "https://example.com/supplement")));
-    when(gpt.selectSupplementKeywords(eq(new Category(18, "Technology")), any(), any(), eq(3)))
+    when(gpt.selectSupplementKeywords(eq(new Category(18, "Technology")), any(), any(), eq(5)))
         .thenAnswer(invocation -> {
           List<String> existing = invocation.getArgument(2);
           return List.of(
               new Supplement("갤럭시", existing.isEmpty() ? List.of(1) : List.of()),
               new Supplement("발표", List.of(1)),
-              new Supplement("AI 도구", List.of(1)));
+              new Supplement("AI 도구", List.of(1)),
+              new Supplement("신제품", List.of(1)),
+              new Supplement("테스트", List.of(1)));
         });
     UUID toolUser =
         users
@@ -198,6 +210,7 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.date").value("2026-12-06"))
         .andExpect(jsonPath("$.card.keyword").value("갤럭시"))
         .andExpect(jsonPath("$.card.searchVolume").value(2000))
+        .andExpect(jsonPath("$.card.keywordSource").value("GOOGLE_TRENDS"))
         .andExpect(jsonPath("$.card.aiAnalysis.rank").value(1))
         .andExpect(jsonPath("$.card.sources[0].url").value("https://example.com/galaxy"))
         .andExpect(jsonPath("$.slides[2].heading").value("아이디어"))
@@ -214,6 +227,7 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.cards.length()").value(3))
         .andExpect(jsonPath("$.cards[0].rank").value(1))
         .andExpect(jsonPath("$.cards[0].imageKey").value("DEV_AI"))
+        .andExpect(jsonPath("$.cards[0].keywordSource").value("HISTORICAL"))
         .andExpect(jsonPath("$.cards[0].imageUrl").value(imageUrl));
     mvc.perform(
             get("/api/v1/trend-ideas/popular-keywords")
@@ -223,7 +237,11 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.categories.length()").value(6))
         .andExpect(jsonPath("$.categories[0].categoryId").value(18))
         .andExpect(jsonPath("$.categories[0].keywords[0]").value("갤럭시"))
-        .andExpect(jsonPath("$.categories[1].keywords").isEmpty());
+        .andExpect(
+            jsonPath("$.categories[0].keywordDetails[0].keywordSource").value("GOOGLE_TRENDS"))
+        .andExpect(
+            jsonPath("$.categories[0].keywordDetails[1].keywordSource").value("LLM_SUGGESTED"))
+        .andExpect(jsonPath("$.categories[1].keywords.length()").value(5));
     mvc.perform(get("/v3/api-docs"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.paths['" + cardNewsPath + "'].get.description").isNotEmpty())
@@ -250,7 +268,10 @@ class TrendIdeasIntegrationTest {
             get("/api/v1/trend-ideas/popular-keywords")
                 .with(jwt().jwt(token -> token.subject(toolUser.toString()))))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.categories[0].keywords").isEmpty());
+        .andExpect(jsonPath("$.categories[0].keywords.length()").value(5))
+        .andExpect(jsonPath("$.categories[0].keywords[0]").value("갤럭시"))
+        .andExpect(jsonPath("$.categories[0].keywords[1]").value("발표"))
+        .andExpect(jsonPath("$.categories[0].keywords[2]").value("AI 도구"));
   }
 
   private Analysis extraCard(int rank, String idea) {

@@ -74,17 +74,17 @@ class NaverApiHubClientTest {
       client.sources("fashion");
       assertThat(requests)
           .containsExactly(
-              "/search/v1/news?query=fashion&display=10&sort=sim",
-              "/search/v1/blog?query=fashion&display=10&sort=sim",
-              "/search/v1/cafearticle?query=fashion&display=10&sort=sim");
+              "/search/v1/news?query=fashion&display=10&sort=sim&start=1",
+              "/search/v1/blog?query=fashion&display=10&sort=sim&start=1",
+              "/search/v1/cafearticle?query=fashion&display=10&sort=sim&start=1");
       requests.clear();
 
       client.supplementSources("fashion");
       assertThat(requests)
           .containsExactly(
-              "/search/v1/news?query=fashion&display=20&sort=sim",
-              "/search/v1/blog?query=fashion&display=20&sort=sim",
-              "/search/v1/cafearticle?query=fashion&display=20&sort=sim");
+              "/search/v1/news?query=fashion&display=20&sort=sim&start=1",
+              "/search/v1/blog?query=fashion&display=20&sort=sim&start=1",
+              "/search/v1/cafearticle?query=fashion&display=20&sort=sim&start=1");
     } finally {
       server.stop(0);
     }

@@ -243,11 +243,12 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
     String content =
         openAi.complete(
             """
-            너는 트렌드 리서처다. 입력 카테고리에서 한국 사용자가 관심을 가질 구체적인 키워드 3개를 고른다.
+            너는 트렌드 리서처다. 입력 카테고리에서 한국 사용자가 관심을 가질 구체적인 키워드 count개를 고른다.
             existing은 SerpApi가 반환한 원문 후보, titlesById는 NAVER 뉴스·블로그·카페 제목이다.
             - SerpApi의 카테고리 태그를 신뢰의 근거로 삼지 않는다. 제목과 의미를 검토해 카테고리에 맞는 후보만 유지한다.
             - 부적절한 후보는 제외하고 NAVER 제목에 근거한 새로운 주제로 채워 서로 다른 키워드 count개를 반환한다.
             - 제목에 등장한 제품, 브랜드, 행사명이나 제목에서 직접 확인되는 구체적인 주제를 사용한다.
+            - 카테고리 적합성과 근거가 강한 순서대로 keywords 배열에 넣는다. 배열의 첫 항목이 1위이며 빈 슬롯은 맨 뒤에 둔다.
             - 같은 대상을 가리키는 표현은 한 번만 선택한다. 사건사고, 사망, 정치, 재난, 범죄, 혐오, 성인 주제는 제외한다.
             - 기존 키워드를 유지할 때는 existing의 표기를 그대로 쓰고, 관련 제목이 있으면 titleIds에 번호를 쓴다.
             - 새 키워드는 근거가 되는 제목 번호를 반드시 titleIds에 넣는다. 키워드나 번호를 지어내지 않는다.
@@ -395,9 +396,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
     }
     return Map.of(
         "keywordSource",
-        candidate.naverSupplement()
-            ? "LLM_SUGGESTED"
-            : candidate.trend().startedAt() == null ? "HISTORICAL" : "GOOGLE_TRENDS",
+        candidate.keywordSource(),
         "trend",
         candidate.trend().startedAt() == null
             ? Map.of(

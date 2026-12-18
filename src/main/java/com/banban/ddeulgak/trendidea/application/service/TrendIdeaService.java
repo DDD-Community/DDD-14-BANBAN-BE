@@ -36,6 +36,7 @@ import org.springframework.stereotype.Service;
 class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
   private static final Logger log = LoggerFactory.getLogger(TrendIdeaService.class);
   private static final List<Integer> SUPPORTED_CATEGORY_IDS = TrendCategory.ids();
+  private static final int KEYWORD_SELECTION_COUNT = 5;
   private static final Pattern SUPPORTED_KEYWORD_SCRIPTS =
       Pattern.compile("[\\p{IsHangul}\\p{IsLatin}\\p{IsCommon}\\p{IsInherited}]+");
   private static final Comparator<Trend> PRIORITY =
@@ -81,12 +82,16 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     return store.latestPopularKeywords().orElseGet(() -> popularKeywords(null, Map.of()));
   }
 
-  private PopularKeywords popularKeywords(LocalDate date, Map<Integer, Map<String, Trend>> groups) {
+  private PopularKeywords popularKeywords(
+      LocalDate date, Map<Integer, List<KeywordDetail>> keywordsByCategory) {
     return new PopularKeywords(
         date,
         SUPPORTED_CATEGORY_IDS.stream()
-            .map(id ->
-                new CategoryKeywords(id, List.copyOf(groups.getOrDefault(id, Map.of()).keySet())))
+            .map(id -> {
+              List<KeywordDetail> details = keywordsByCategory.getOrDefault(id, List.of());
+              return new CategoryKeywords(
+                  id, details.stream().map(KeywordDetail::keyword).toList(), details);
+            })
             .toList());
   }
 
@@ -127,7 +132,7 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
       }
     }
 
-    store.savePopularKeywords(popularKeywords(date, groups));
+    Map<Integer, List<KeywordDetail>> selectedKeywords = new HashMap<>();
 
     Map<String, List<Source>> sources = new HashMap<>();
     for (int categoryId : SUPPORTED_CATEGORY_IDS) {
@@ -135,8 +140,19 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
       Category category = categories.getOrDefault(categoryId, trendCategory.category());
       List<String> history = store.recentKeywords(categoryId, date);
       var candidates = groups.getOrDefault(categoryId, Map.of());
-      Map<String, TrendEvidence> evidence =
-          selectEvidence(date, category, trendCategory.supplementQueries(), candidates);
+      var selected = selectEvidence(date, category, trendCategory.supplementQueries(), candidates);
+      selectedKeywords.put(
+          categoryId,
+          selected.values().stream()
+              .map(candidate ->
+                  new KeywordDetail(candidate.trend().keyword(), candidate.keywordSource().name()))
+              .toList());
+      Map<String, TrendEvidence> evidence = new LinkedHashMap<>();
+      if (selected.size() >= TrendIdeaAnalyzer.TOP_CARD_COUNT) {
+        selected.keySet().stream()
+            .limit(TrendIdeaAnalyzer.TOP_CARD_COUNT)
+            .forEach(keyword -> evidence.put(keyword, selected.get(keyword)));
+      }
       if (!evidence.isEmpty()) {
         enrichSelectedEvidence(evidence, date, categoryId, trendCategory.searchLabel(), sources);
       }
@@ -178,14 +194,49 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
         }
       }
     }
+    if (selectedKeywords.values().stream()
+        .allMatch(keywords -> keywords.size() == KEYWORD_SELECTION_COUNT)) {
+      store.savePopularKeywords(popularKeywords(date, selectedKeywords));
+    }
   }
 
   private Map<String, TrendEvidence> selectEvidence(
       LocalDate date, Category category, List<String> queries, Map<String, Trend> candidates) {
+    Map<String, TrendEvidence> evidence = new LinkedHashMap<>();
+    Set<String> keywords = new HashSet<>();
+    Set<String> seenTitles = new HashSet<>();
+    for (int start : List.of(1, 21, 41)) {
+      if (evidence.size() == KEYWORD_SELECTION_COUNT) {
+        break;
+      }
+      selectEvidencePage(
+          date, category, queries, candidates, start, evidence, keywords, seenTitles);
+    }
+    if (evidence.size() < KEYWORD_SELECTION_COUNT) {
+      log.error(
+          "Keyword selection returned {} of {} required keywords for date {} category {}",
+          evidence.size(),
+          KEYWORD_SELECTION_COUNT,
+          date,
+          category.id());
+    }
+    return evidence;
+  }
+
+  private void selectEvidencePage(
+      LocalDate date,
+      Category category,
+      List<String> queries,
+      Map<String, Trend> candidates,
+      int start,
+      Map<String, TrendEvidence> evidence,
+      Set<String> keywords,
+      Set<String> seenTitles) {
     List<List<Source>> results = new ArrayList<>();
     for (String query : queries) {
       try {
-        results.add(naver.supplementSources(query));
+        results.add(
+            start == 1 ? naver.supplementSources(query) : naver.supplementSources(query, start));
       } catch (RuntimeException exception) {
         log.error(
             "Supplement keyword search failed for date {} category {} query {} ({})",
@@ -205,21 +256,28 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
         }
         Source source = result.get(index);
         int count = countsByType.getOrDefault(source.type(), 0);
-        if (count < 20 && unique.putIfAbsent(source.title().strip(), source) == null) {
+        String title = source.title().strip();
+        if (count < 20 && seenTitles.add(title)) {
+          unique.put(title, source);
           countsByType.put(source.type(), count + 1);
         }
       }
     }
     List<Source> pool = List.copyOf(unique.values());
-    Map<String, TrendEvidence> evidence = new LinkedHashMap<>();
-    Set<String> keywords = new HashSet<>();
+    if (start != 1 && pool.isEmpty()) {
+      return;
+    }
+    List<String> remainingCandidates =
+        candidates.keySet().stream()
+            .filter(keyword -> !keywords.contains(keyword.toLowerCase(Locale.ROOT)))
+            .toList();
     try {
       var selected =
           analyzer.selectSupplementKeywords(
               category,
               List.copyOf(unique.keySet()),
-              List.copyOf(candidates.keySet()),
-              TrendIdeaAnalyzer.TOP_CARD_COUNT);
+              remainingCandidates,
+              KEYWORD_SELECTION_COUNT - evidence.size());
       for (var selection : selected) {
         String keyword = selection.keyword().strip();
         if (!SUPPORTED_KEYWORD_SCRIPTS.matcher(keyword).matches()
@@ -244,6 +302,9 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
                 List.of(),
                 cited,
                 trend == null));
+        if (evidence.size() == KEYWORD_SELECTION_COUNT) {
+          break;
+        }
       }
     } catch (RuntimeException exception) {
       log.error(
@@ -252,15 +313,6 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
           category.id(),
           exception.getMessage());
     }
-    if (evidence.size() != TrendIdeaAnalyzer.TOP_CARD_COUNT) {
-      log.error(
-          "Keyword selection returned {} usable keywords for date {} category {}",
-          evidence.size(),
-          date,
-          category.id());
-      return Map.of();
-    }
-    return evidence;
   }
 
   private void enrichSelectedEvidence(
@@ -369,7 +421,8 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
                 analysis.targetCustomer(),
                 analysis.coreFeatures(),
                 citations,
-                news));
+                news,
+                candidate.keywordSource().name()));
       }
     }
     return cards.stream().sorted(Comparator.comparingInt(Card::rank)).toList();

@@ -63,7 +63,13 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
     return jdbc
         .query(
             """
-            SELECT payload FROM trend_keyword_snapshot ORDER BY run_date DESC LIMIT 1
+            SELECT payload FROM trend_keyword_snapshot
+            WHERE jsonb_array_length(payload -> 'categories') = 6
+              AND NOT EXISTS (
+                SELECT 1 FROM jsonb_array_elements(payload -> 'categories') AS category
+                WHERE jsonb_array_length(category -> 'keywords') IS DISTINCT FROM 5
+              )
+            ORDER BY run_date DESC LIMIT 1
             """,
             (result, row) -> json.readValue(result.getString("payload"), PopularKeywords.class))
         .stream()

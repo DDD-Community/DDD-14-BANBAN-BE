@@ -55,7 +55,8 @@ class TrendIdeaController {
       Instant startedAt,
       List<Interest> naverInterest,
       AiAnalysis aiAnalysis,
-      List<Citation> sources) {
+      List<Citation> sources,
+      String keywordSource) {
 
     static CardResponse from(Card card) {
       return new CardResponse(
@@ -72,7 +73,8 @@ class TrendIdeaController {
               card.idea(),
               card.targetCustomer(),
               card.coreFeatures()),
-          card.sources());
+          card.sources(),
+          card.keywordSource());
     }
   }
 

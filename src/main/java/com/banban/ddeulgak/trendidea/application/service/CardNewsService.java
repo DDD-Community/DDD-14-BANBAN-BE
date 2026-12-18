@@ -34,7 +34,8 @@ class CardNewsService implements GenerateCardNews {
                   news.title(),
                   imageKey,
                   imageUrl,
-                  idea == null ? null : idea.hook());
+                  idea == null ? null : idea.hook(),
+                  card.keywordSource());
             })
             .toList();
     return new Listing(snapshot.categoryId(), snapshot.categoryName(), snapshot.date(), cards);

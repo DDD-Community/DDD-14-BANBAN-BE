@@ -90,20 +90,24 @@ class NaverApiHubClient implements NaverEvidence {
 
   @Override
   public List<Source> sources(String keyword) {
-    return sources(keyword, 10, 10);
+    return sources(keyword, 10, 1);
   }
 
   @Override
   public List<Source> supplementSources(String keyword) {
-    return sources(keyword, 20, 20);
+    return supplementSources(keyword, 1);
   }
 
-  private List<Source> sources(String keyword, int newsDisplay, int communityDisplay) {
+  @Override
+  public List<Source> supplementSources(String keyword, int start) {
+    return sources(keyword, 20, start);
+  }
+
+  private List<Source> sources(String keyword, int display, int start) {
     List<Source> sources = new ArrayList<>();
     Set<String> seenUrls = new HashSet<>();
     Set<List<String>> seenContent = new HashSet<>();
     for (String type : List.of("news", "blog", "cafearticle")) {
-      int display = type.equals("news") ? newsDisplay : communityDisplay;
       JsonNode response =
           requestJson(
               "NAVER " + type,
@@ -111,10 +115,11 @@ class NaverApiHubClient implements NaverEvidence {
                   client
                       .get()
                       .uri(
-                          "/search/v1/{type}?query={keyword}&display={display}&sort=sim",
+                          "/search/v1/{type}?query={keyword}&display={display}&sort=sim&start={start}",
                           type,
                           keyword,
-                          display)
+                          display,
+                          start)
                       .accept(MediaType.APPLICATION_JSON)
                       .headers(this::authenticate)
                       .retrieve()

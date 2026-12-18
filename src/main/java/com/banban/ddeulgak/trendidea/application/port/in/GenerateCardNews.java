@@ -21,7 +21,13 @@ public interface GenerateCardNews {
   record Listing(int categoryId, String categoryName, LocalDate date, List<Summary> cards) {}
 
   record Summary(
-      int rank, String keyword, String title, String imageKey, String imageUrl, String hook) {}
+      int rank,
+      String keyword,
+      String title,
+      String imageKey,
+      String imageUrl,
+      String hook,
+      String keywordSource) {}
 
   record CardNews(String title, List<Slide> slides, CardNewsIdea idea) {}
 

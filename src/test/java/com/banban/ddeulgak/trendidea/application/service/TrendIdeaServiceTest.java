@@ -60,12 +60,8 @@ class TrendIdeaServiceTest {
 
     service.collect(DATE);
 
-    var snapshot = ArgumentCaptor.forClass(PopularKeywords.class);
-    verify(store).savePopularKeywords(snapshot.capture());
-    assertThat(snapshot.getValue().categories())
-        .filteredOn(group -> group.categoryId() == GAMES.id())
-        .singleElement()
-        .satisfies(group -> assertThat(group.keywords()).containsExactly("FC 26", "Steam 할인"));
+    verify(gpt).selectSupplementKeywords(eq(GAMES), any(), eq(List.of("FC 26", "Steam 할인")), eq(5));
+    verify(store, org.mockito.Mockito.never()).savePopularKeywords(any());
     verify(naver).interest(List.of("FC 26", "Steam 할인", "게임 패치"), DATE.minusDays(1));
   }
 
@@ -329,6 +325,15 @@ class TrendIdeaServiceTest {
             List.of("세탁기", "복권", "백화점").stream()
                 .map(keyword -> new Trend(keyword, 100, 10, Instant.EPOCH, List.of(shopping)))
                 .toList());
+    when(naver.supplementSources(org.mockito.ArgumentMatchers.anyString()))
+        .thenReturn(List.of(SOURCE));
+    when(gpt.selectSupplementKeywords(any(), any(), any(), eq(5)))
+        .thenReturn(
+            IntStream.rangeClosed(1, 5)
+                .mapToObj(i -> new Supplement("후보" + i, List.of(1)))
+                .toList());
+    when(naver.supplementSources("뷰티 신제품")).thenReturn(List.of());
+    when(naver.supplementSources("브랜드 팝업")).thenReturn(List.of());
     var titles = List.of("올리브영 팝업", "패션위크 참가 후기");
     when(naver.supplementSources("패션 신상품"))
         .thenReturn(
@@ -336,12 +341,20 @@ class TrendIdeaServiceTest {
                 new Source("news", titles.get(0), "소개", "https://example.com/pop-up"),
                 new Source("blog", titles.get(1), "후기", "https://example.com/fashion")));
     when(naver.sources(any())).thenReturn(List.of(SOURCE));
-    when(gpt.selectSupplementKeywords(shopping, titles, List.of("백화점", "복권", "세탁기"), 3))
+    when(gpt.selectSupplementKeywords(shopping, titles, List.of("백화점", "복권", "세탁기"), 5))
         .thenReturn(
             List.of(
                 new Supplement("백화점", List.of()),
                 new Supplement("올리브영", List.of(1)),
                 new Supplement("패션위크", List.of(2))));
+    var additional = List.of("리페라 신제품", "코링코 신상품");
+    when(naver.supplementSources("패션 신상품", 21))
+        .thenReturn(
+            List.of(
+                new Source("news", additional.get(0), "소개", "https://example.com/lipera"),
+                new Source("blog", additional.get(1), "후기", "https://example.com/coringco")));
+    when(gpt.selectSupplementKeywords(shopping, additional, List.of("복권", "세탁기"), 2))
+        .thenReturn(List.of(new Supplement("리페라", List.of(1)), new Supplement("코링코", List.of(2))));
     when(gpt.analyze(eq(shopping), any(), any(), any()))
         .thenReturn(List.of(analysis(1, "백화점", 1), analysis(2, "올리브영", 1), analysis(3, "패션위크", 1)));
 
@@ -351,6 +364,16 @@ class TrendIdeaServiceTest {
     verify(naver).supplementSources("브랜드 팝업");
     verify(naver, org.mockito.Mockito.never()).sources("복권 패션");
     verify(naver, org.mockito.Mockito.never()).sources("세탁기 패션");
+    var popular = ArgumentCaptor.forClass(PopularKeywords.class);
+    verify(store).savePopularKeywords(popular.capture());
+    assertThat(popular.getValue().categories())
+        .filteredOn(group -> group.categoryId() == shopping.id())
+        .singleElement()
+        .satisfies(group ->
+            assertThat(group.keywords()).containsExactly("백화점", "올리브영", "패션위크", "리페라", "코링코"));
+    verify(naver, org.mockito.Mockito.never()).sources("리페라 패션");
+    verify(naver, org.mockito.Mockito.never()).sources("코링코 패션");
+    verify(naver).interest(List.of("백화점", "올리브영", "패션위크"), DATE.minusDays(1));
     var snapshot = ArgumentCaptor.forClass(Response.class);
     verify(store, org.mockito.Mockito.times(3)).save(snapshot.capture());
     assertThat(snapshot.getAllValues())
@@ -368,7 +391,7 @@ class TrendIdeaServiceTest {
   private void select(Category category, String first, String second, String third) {
     when(naver.supplementSources(org.mockito.ArgumentMatchers.anyString()))
         .thenReturn(List.of(new Source("news", "신규 콘텐츠", "소개", "https://example.com/supplement")));
-    when(gpt.selectSupplementKeywords(eq(category), any(), any(), eq(3)))
+    when(gpt.selectSupplementKeywords(eq(category), any(), any(), eq(5)))
         .thenReturn(
             List.of(
                 new Supplement(first, List.of()),

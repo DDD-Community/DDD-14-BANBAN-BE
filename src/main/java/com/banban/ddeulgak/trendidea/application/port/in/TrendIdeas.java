@@ -13,7 +13,17 @@ public interface TrendIdeas {
 
   record PopularKeywords(LocalDate date, List<CategoryKeywords> categories) {}
 
-  record CategoryKeywords(int categoryId, List<String> keywords) {}
+  record CategoryKeywords(
+      int categoryId, List<String> keywords, List<KeywordDetail> keywordDetails) {
+    public CategoryKeywords {
+      if (keywordDetails == null) {
+        keywordDetails =
+            keywords.stream().map(keyword -> new KeywordDetail(keyword, null)).toList();
+      }
+    }
+  }
+
+  record KeywordDetail(String keyword, String keywordSource) {}
 
   Optional<Response> find(UUID userId, int categoryId, LocalDate date);
 
@@ -44,7 +54,8 @@ public interface TrendIdeas {
       String targetCustomer,
       List<String> coreFeatures,
       List<Citation> sources,
-      GenerateCardNews.CardNews cardNews) {}
+      GenerateCardNews.CardNews cardNews,
+      String keywordSource) {}
 
   record Interest(LocalDate date, double ratio) {}
 

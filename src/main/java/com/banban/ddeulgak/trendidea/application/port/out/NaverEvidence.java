@@ -12,4 +12,6 @@ public interface NaverEvidence {
   List<Source> sources(String keyword);
 
   List<Source> supplementSources(String keyword);
+
+  List<Source> supplementSources(String keyword, int start);
 }
