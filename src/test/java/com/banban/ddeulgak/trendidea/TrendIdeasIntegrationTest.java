@@ -62,7 +62,13 @@ class TrendIdeasIntegrationTest {
         .thenReturn(
             Map.of(
                 "갤럭시",
-                List.of(new Interest(date.minusDays(3), 40), new Interest(date.minusDays(1), 60))));
+                List.of(
+                    new Interest(date.minusDays(5), 0),
+                    new Interest(date.minusDays(4), 70),
+                    new Interest(date.minusDays(3), 80),
+                    new Interest(date.minusDays(2), 140),
+                    new Interest(date.minusDays(1), 10),
+                    new Interest(date, 0))));
     when(naver.sources("갤럭시 기술"))
         .thenReturn(
             List.of(
@@ -164,7 +170,7 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.cards[0].keyword").value("갤럭시"))
         .andExpect(jsonPath("$.cards[0].aiAnalysis.rank").value(1))
         .andExpect(jsonPath("$.cards[0].aiAnalysis.idea").value("아이디어"))
-        .andExpect(jsonPath("$.cards[0].increasePercentage").value(50))
+        .andExpect(jsonPath("$.cards[0].increasePercentage").value(1400))
         .andExpect(jsonPath("$.cards[0].rank").doesNotExist())
         .andExpect(jsonPath("$.cards[0].sources[0].url").value("https://example.com/galaxy"));
     mvc.perform(
@@ -214,7 +220,7 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.date").value("2026-12-06"))
         .andExpect(jsonPath("$.card.keyword").value("갤럭시"))
         .andExpect(jsonPath("$.card.searchVolume").value(2000))
-        .andExpect(jsonPath("$.card.increasePercentage").value(50))
+        .andExpect(jsonPath("$.card.increasePercentage").value(1400))
         .andExpect(jsonPath("$.card.keywordSource").value("GOOGLE_TRENDS"))
         .andExpect(jsonPath("$.card.aiAnalysis.rank").value(1))
         .andExpect(jsonPath("$.card.sources[0].url").value("https://example.com/galaxy"))

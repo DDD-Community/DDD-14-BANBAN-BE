@@ -1,6 +1,7 @@
 package com.banban.ddeulgak.trendidea.adapter.out;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,30 +20,43 @@ class TrendOpenAiClient {
   private final RestClient client;
   private final JsonMapper json;
   private final String apiKey;
-  private final String model;
+  private final String keywordModel;
+  private final String cardModel;
 
   TrendOpenAiClient(
       JsonMapper json,
       @Value("${trend-ideas.openai-base-url}") String baseUrl,
       @Value("${trend-ideas.openai-key}") String apiKey,
-      @Value("${trend-ideas.openai-model}") String model) {
+      @Value("${trend-ideas.openai-keyword-model}") String keywordModel,
+      @Value("${trend-ideas.openai-card-model}") String cardModel) {
     this.json = json;
     this.client = TrendHttp.client(baseUrl, Duration.ofMinutes(10));
     this.apiKey = apiKey;
-    this.model = model;
+    this.keywordModel = keywordModel;
+    this.cardModel = cardModel;
   }
 
-  String complete(String prompt, String input, Map<String, ?> responseFormat) {
-    var body =
-        Map.of(
-            "model",
-            model,
-            "response_format",
-            responseFormat,
-            "messages",
-            List.of(
-                Map.of("role", "system", "content", prompt),
-                Map.of("role", "user", "content", input)));
+  String selectKeywords(String prompt, String input, Map<String, ?> responseFormat) {
+    return complete(keywordModel, prompt, input, responseFormat);
+  }
+
+  String generateCards(String prompt, String input, Map<String, ?> responseFormat) {
+    return complete(cardModel, prompt, input, responseFormat);
+  }
+
+  private String complete(
+      String model, String prompt, String input, Map<String, ?> responseFormat) {
+    Map<String, Object> body = new HashMap<>();
+    body.put("model", model);
+    body.put("response_format", responseFormat);
+    body.put(
+        "messages",
+        List.of(
+            Map.of("role", "system", "content", prompt),
+            Map.of("role", "user", "content", input)));
+    if (model.equals("gpt-5.4-mini") || model.startsWith("gpt-5.4-mini-")) {
+      body.put("reasoning_effort", "low");
+    }
     ResponseEntity<byte[]> response =
         TrendHttp.request(
             "OpenAI",
@@ -101,9 +115,25 @@ class TrendOpenAiClient {
               + safe(reason)
               + ", empty_content="
               + content.isBlank()
+              + ", "
+              + completionUsage(payload, model)
               + ")");
     }
     return content;
+  }
+
+  private String completionUsage(JsonNode payload, String model) {
+    JsonNode usage = payload.path("usage");
+    return "model="
+        + safe(payload.path("model").asText(model))
+        + ", prompt_tokens="
+        + usage.path("prompt_tokens").asText("unavailable")
+        + ", completion_tokens="
+        + usage.path("completion_tokens").asText("unavailable")
+        + ", total_tokens="
+        + usage.path("total_tokens").asText("unavailable")
+        + ", reasoning_tokens="
+        + usage.path("completion_tokens_details").path("reasoning_tokens").asText("unavailable");
   }
 
   private IllegalStateException httpError(RestClientResponseException exception) {

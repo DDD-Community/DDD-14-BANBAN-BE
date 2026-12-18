@@ -2,7 +2,6 @@ package com.banban.ddeulgak.trendidea.application.port.in;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -61,22 +60,16 @@ public interface TrendIdeas {
       if (naverInterest == null) {
         return null;
       }
-      var points =
+      var positiveRatios =
           naverInterest.stream()
-              .filter(point ->
-                  point.date() != null && Double.isFinite(point.ratio()) && point.ratio() >= 0)
-              .sorted(Comparator.comparing(Interest::date).reversed())
-              .toList();
-      if (points.isEmpty()) {
+              .filter(point -> point.date() != null)
+              .mapToDouble(Interest::ratio)
+              .filter(ratio -> Double.isFinite(ratio) && ratio > 0)
+              .summaryStatistics();
+      if (positiveRatios.getCount() < 2) {
         return null;
       }
-      Interest latest = points.getFirst();
-      return points.stream()
-          .filter(point -> point.date().isBefore(latest.date()))
-          .findFirst()
-          .filter(point -> point.ratio() > 0)
-          .map(previous -> Math.round((latest.ratio() - previous.ratio()) / previous.ratio() * 100))
-          .orElse(null);
+      return Math.round(positiveRatios.getMax() / positiveRatios.getMin() * 100);
     }
   }
 

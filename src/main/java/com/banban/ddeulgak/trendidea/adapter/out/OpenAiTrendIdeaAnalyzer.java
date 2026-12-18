@@ -254,7 +254,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
                 recentIdeas,
                 "candidates",
                 candidates.stream().map(this::candidatePayload).toList()));
-    String content = openAi.complete(PROMPT, input, responseFormat(candidates, imageKey));
+    String content = openAi.generateCards(PROMPT, input, responseFormat(candidates, imageKey));
     try {
       List<Analysis> rankings = new ArrayList<>();
       JsonNode payload = json.readTree(content);
@@ -336,7 +336,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
                 "keywords",
                 Map.of("type", "array", "minItems", count, "maxItems", count, "items", item)));
     String content =
-        openAi.complete(
+        openAi.selectKeywords(
             """
             너는 트렌드 리서처다. 입력 카테고리에서 한국 사용자가 관심을 가질 구체적인 키워드 count개를 고른다.
             existing은 SerpApi가 반환한 원문 후보, titlesById는 NAVER 뉴스·블로그·카페 제목이다.
