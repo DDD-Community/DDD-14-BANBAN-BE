@@ -134,19 +134,27 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
 
     Map<Integer, List<KeywordDetail>> selectedKeywords = new HashMap<>();
 
-    Map<String, List<Source>> sources = new HashMap<>();
+    Map<Integer, Map<String, TrendEvidence>> selectedByCategory = new HashMap<>();
+    Map<Integer, List<String>> historyByCategory = new HashMap<>();
     for (int categoryId : SUPPORTED_CATEGORY_IDS) {
       TrendCategory trendCategory = TrendCategory.find(categoryId).orElseThrow();
       Category category = categories.getOrDefault(categoryId, trendCategory.category());
       List<String> history = store.recentKeywords(categoryId, date);
       var candidates = groups.getOrDefault(categoryId, Map.of());
       var selected = selectEvidence(date, category, trendCategory.supplementQueries(), candidates);
-      selectedKeywords.put(
-          categoryId,
-          selected.values().stream()
-              .map(candidate ->
-                  new KeywordDetail(candidate.trend().keyword(), candidate.keywordSource().name()))
-              .toList());
+      categories.putIfAbsent(categoryId, category);
+      selectedByCategory.put(categoryId, selected);
+      historyByCategory.put(categoryId, history);
+      selectedKeywords.put(categoryId, popularKeywordDetails(selected, history));
+    }
+    store.savePopularKeywords(popularKeywords(date, selectedKeywords));
+
+    Map<String, List<Source>> sources = new HashMap<>();
+    for (int categoryId : SUPPORTED_CATEGORY_IDS) {
+      TrendCategory trendCategory = TrendCategory.find(categoryId).orElseThrow();
+      Category category = categories.get(categoryId);
+      var selected = selectedByCategory.get(categoryId);
+      List<String> history = historyByCategory.get(categoryId);
       Map<String, TrendEvidence> evidence = new LinkedHashMap<>();
       if (selected.size() >= TrendIdeaAnalyzer.TOP_CARD_COUNT) {
         selected.keySet().stream()
@@ -194,10 +202,28 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
         }
       }
     }
-    if (selectedKeywords.values().stream()
-        .allMatch(keywords -> keywords.size() == KEYWORD_SELECTION_COUNT)) {
-      store.savePopularKeywords(popularKeywords(date, selectedKeywords));
+  }
+
+  private List<KeywordDetail> popularKeywordDetails(
+      Map<String, TrendEvidence> selected, List<String> history) {
+    Map<String, KeywordDetail> details = new LinkedHashMap<>();
+    for (var candidate : selected.values()) {
+      String keyword = candidate.trend().keyword();
+      details.put(
+          keyword.toLowerCase(Locale.ROOT),
+          new KeywordDetail(keyword, candidate.keywordSource().name()));
     }
+    for (String keyword : history) {
+      if (details.size() == KEYWORD_SELECTION_COUNT) {
+        break;
+      }
+      if (SUPPORTED_KEYWORD_SCRIPTS.matcher(keyword).matches()) {
+        details.putIfAbsent(
+            keyword.toLowerCase(Locale.ROOT),
+            new KeywordDetail(keyword, TrendEvidence.KeywordSource.HISTORICAL.name()));
+      }
+    }
+    return List.copyOf(details.values());
   }
 
   private Map<String, TrendEvidence> selectEvidence(

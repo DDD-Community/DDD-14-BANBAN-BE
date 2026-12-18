@@ -61,7 +61,13 @@ class TrendIdeaServiceTest {
     service.collect(DATE);
 
     verify(gpt).selectSupplementKeywords(eq(GAMES), any(), eq(List.of("FC 26", "Steam 할인")), eq(5));
-    verify(store, org.mockito.Mockito.never()).savePopularKeywords(any());
+    var snapshot = ArgumentCaptor.forClass(PopularKeywords.class);
+    verify(store).savePopularKeywords(snapshot.capture());
+    assertThat(snapshot.getValue().categories())
+        .filteredOn(group -> group.categoryId() == GAMES.id())
+        .singleElement()
+        .satisfies(
+            group -> assertThat(group.keywords()).containsExactly("FC 26", "Steam 할인", "게임 패치"));
     verify(naver).interest(List.of("FC 26", "Steam 할인", "게임 패치"), DATE.minusDays(1));
   }
 
@@ -295,8 +301,22 @@ class TrendIdeaServiceTest {
     when(gpt.analyze(any(), any(), any(), any()))
         .thenThrow(new IllegalStateException("OpenAI unavailable"));
 
+    when(store.recentKeywords(GAMES.id(), DATE)).thenReturn(List.of("과거 키워드", "보드게임", "게임 행사"));
+
     service.collect(DATE);
 
+    var popular = ArgumentCaptor.forClass(PopularKeywords.class);
+    var order = org.mockito.Mockito.inOrder(store);
+    order.verify(store).savePopularKeywords(popular.capture());
+    order.verify(store, org.mockito.Mockito.atLeastOnce()).save(any());
+    assertThat(popular.getValue().categories())
+        .filteredOn(group -> group.categoryId() == GAMES.id())
+        .singleElement()
+        .satisfies(group -> {
+          assertThat(group.keywords()).containsExactly("과거 키워드", "보드게임", "게임 행사");
+          assertThat(group.keywordDetails())
+              .allMatch(detail -> detail.keywordSource().equals("HISTORICAL"));
+        });
     var snapshot = ArgumentCaptor.forClass(Response.class);
     verify(store, org.mockito.Mockito.times(18)).save(snapshot.capture());
     assertThat(snapshot.getAllValues())
@@ -309,7 +329,7 @@ class TrendIdeaServiceTest {
           assertThat(result.cards()).extracting(card -> card.idea()).doesNotHaveDuplicates();
           assertThat(result.cards())
               .allSatisfy(card -> {
-                assertThat(card.keyword()).isEqualTo("과거 키워드");
+                assertThat(card.keyword()).isIn("과거 키워드", "보드게임", "게임 행사");
                 assertThat(card.sources()).isEmpty();
                 assertThat(card.cardNews().idea().picks()).isEmpty();
               });

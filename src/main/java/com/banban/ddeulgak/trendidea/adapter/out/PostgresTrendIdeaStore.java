@@ -63,13 +63,7 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
     return jdbc
         .query(
             """
-            SELECT payload FROM trend_keyword_snapshot
-            WHERE jsonb_array_length(payload -> 'categories') = 6
-              AND NOT EXISTS (
-                SELECT 1 FROM jsonb_array_elements(payload -> 'categories') AS category
-                WHERE jsonb_array_length(category -> 'keywords') IS DISTINCT FROM 5
-              )
-            ORDER BY run_date DESC LIMIT 1
+            SELECT payload FROM trend_keyword_snapshot ORDER BY run_date DESC LIMIT 1
             """,
             (result, row) -> json.readValue(result.getString("payload"), PopularKeywords.class))
         .stream()
@@ -78,44 +72,32 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
 
   @Override
   public List<String> recentKeywords(int categoryId, LocalDate before) {
-    return jdbc
-        .query(
-            """
-            SELECT category -> 'keywords' AS keywords
-            FROM trend_keyword_snapshot
-            CROSS JOIN LATERAL jsonb_array_elements(payload -> 'categories') AS category
-            WHERE run_date < ?
-              AND (category ->> 'categoryId')::int = ?
-              AND jsonb_array_length(category -> 'keywords') > 0
-            ORDER BY run_date DESC LIMIT 1
-            """,
-            (result, row) -> json.readValue(result.getString("keywords"), String[].class),
-            before,
-            categoryId)
-        .stream()
-        .findFirst()
-        .map(List::of)
-        .orElseGet(() ->
-            jdbc
-                .query(
-                    """
-                    SELECT card ->> 'keyword' AS keyword
-                    FROM (
-                        SELECT payload FROM trend_idea_snapshot
-                        WHERE category_id = ? AND run_date < ?
-                          AND jsonb_array_length(payload -> 'cards') > 0
-                        ORDER BY run_date DESC, idea_type LIMIT 1
-                    ) AS snapshot
-                    CROSS JOIN LATERAL jsonb_array_elements(payload -> 'cards') AS card
-                    WHERE card ->> 'keyword' IS NOT NULL
-                    """,
-                    (result, row) -> result.getString("keyword"),
-                    categoryId,
-                    before)
-                .stream()
-                .distinct()
-                .limit(5)
-                .toList());
+    return jdbc.query(
+        """
+        SELECT keyword FROM (
+          SELECT term.value AS keyword, run_date, 0 AS source_order, term.ordinality AS position
+          FROM trend_keyword_snapshot
+          CROSS JOIN LATERAL jsonb_array_elements(payload -> 'categories') AS category
+          CROSS JOIN LATERAL jsonb_array_elements_text(category -> 'keywords')
+              WITH ORDINALITY AS term(value, ordinality)
+          WHERE run_date < ? AND (category ->> 'categoryId')::int = ?
+          UNION ALL
+          SELECT item.card ->> 'keyword', run_date, 1, item.position
+          FROM trend_idea_snapshot
+          CROSS JOIN LATERAL jsonb_array_elements(payload -> 'cards')
+              WITH ORDINALITY AS item(card, position)
+          WHERE run_date < ? AND category_id = ?
+        ) AS history
+        WHERE keyword IS NOT NULL AND btrim(keyword) <> ''
+        GROUP BY keyword
+        ORDER BY min(source_order), max(run_date) DESC, min(position), keyword
+        LIMIT 5
+        """,
+        (result, row) -> result.getString("keyword"),
+        before,
+        categoryId,
+        before,
+        categoryId);
   }
 
   @Override
