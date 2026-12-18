@@ -134,8 +134,13 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
             before)
         .stream()
         .flatMap(response -> response.cards().stream())
-        .map(card ->
-            new RecentIdea(card.keyword(), card.idea(), card.painPoints(), card.coreFeatures()))
+        .map(card -> {
+          var cardIdea = card.cardNews() == null ? null : card.cardNews().idea();
+          return new RecentIdea(
+              card.keyword(),
+              cardIdea == null ? card.idea() : cardIdea.idea_name(),
+              cardIdea == null ? null : cardIdea.hook());
+        })
         .distinct()
         .toList();
   }

@@ -18,7 +18,7 @@ public interface TrendIdeaAnalyzer {
   List<Supplement> selectSupplementKeywords(
       Category category, List<String> titles, List<String> existing, int count);
 
-  record RecentIdea(String keyword, String idea, String painPoints, List<String> coreFeatures) {}
+  record RecentIdea(String keyword, String idea_name, String hook) {}
 
   record Supplement(String keyword, List<Integer> titleIds) {}
 

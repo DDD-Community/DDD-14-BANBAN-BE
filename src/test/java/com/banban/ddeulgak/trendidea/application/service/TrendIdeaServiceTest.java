@@ -83,7 +83,7 @@ class TrendIdeaServiceTest {
     when(naver.interest(any(), any())).thenReturn(Map.of());
     select(TECH, "키워드6", "키워드5", "키워드3");
     select(GAMES, "키워드6", "게임 패치", "게임 대회");
-    var recent = List.of(new RecentIdea("키워드4", "이전 아이디어", "불편", List.of("기능")));
+    var recent = List.of(new RecentIdea("키워드4", "이전 아이디어", "불편"));
     when(store.recentIdeas(TECH.id(), "PRACTICAL_TOOL", DATE)).thenReturn(recent);
     when(gpt.analyze(eq(TECH), any(), any(), any()))
         .thenReturn(

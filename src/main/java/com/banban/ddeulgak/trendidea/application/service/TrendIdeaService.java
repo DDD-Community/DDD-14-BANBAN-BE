@@ -375,7 +375,7 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
               + ")");
     }
     Set<Integer> ranks = new HashSet<>();
-    Set<String> usedKeywords = new HashSet<>();
+    Map<String, Set<String>> ideasByKeyword = new HashMap<>();
     List<Card> cards = new ArrayList<>();
     for (Analysis analysis : rankings) {
       TrendEvidence candidate = evidence.get(analysis.keyword());
@@ -390,8 +390,10 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
         throw invalidAnalysis(rank, "rank is duplicated");
       }
       validateAnalysisText(analysis);
-      if (!usedKeywords.add(analysis.keyword())) {
-        throw invalidAnalysis(rank, "keyword is duplicated");
+      if (!ideasByKeyword
+          .computeIfAbsent(analysis.keyword(), keyword -> new HashSet<>())
+          .add(analysis.idea().strip())) {
+        throw invalidAnalysis(rank, "idea is duplicated for the keyword");
       }
       List<Integer> sourceIds = verifiedSourceIds(analysis, candidate);
       if (rank <= TrendIdeaAnalyzer.TOP_CARD_COUNT) {
