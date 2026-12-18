@@ -2,9 +2,9 @@ package com.banban.ddeulgak.trendidea.application.port.in;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.UUID;
 
 public interface TrendIdeas {
@@ -57,25 +57,26 @@ public interface TrendIdeas {
       List<Citation> sources,
       GenerateCardNews.CardNews cardNews,
       String keywordSource) {
-    public Long naverIncreasePercentage(LocalDate snapshotDate) {
-      if (snapshotDate == null || naverInterest == null) {
+    public Long naverIncreasePercentage() {
+      if (naverInterest == null) {
         return null;
       }
-      var today = ratioOn(snapshotDate);
-      var yesterday = ratioOn(snapshotDate.minusDays(1));
-      if (today.isEmpty() || yesterday.isEmpty() || yesterday.getAsDouble() <= 0) {
+      var points =
+          naverInterest.stream()
+              .filter(point ->
+                  point.date() != null && Double.isFinite(point.ratio()) && point.ratio() >= 0)
+              .sorted(Comparator.comparing(Interest::date).reversed())
+              .toList();
+      if (points.isEmpty()) {
         return null;
       }
-      double baseline = yesterday.getAsDouble();
-      return Math.round((today.getAsDouble() - baseline) / baseline * 100);
-    }
-
-    private OptionalDouble ratioOn(LocalDate date) {
-      return naverInterest.stream()
-          .filter(point -> date.equals(point.date()))
-          .mapToDouble(Interest::ratio)
-          .filter(ratio -> Double.isFinite(ratio) && ratio >= 0)
-          .findFirst();
+      Interest latest = points.getFirst();
+      return points.stream()
+          .filter(point -> point.date().isBefore(latest.date()))
+          .findFirst()
+          .filter(point -> point.ratio() > 0)
+          .map(previous -> Math.round((latest.ratio() - previous.ratio()) / previous.ratio() * 100))
+          .orElse(null);
     }
   }
 

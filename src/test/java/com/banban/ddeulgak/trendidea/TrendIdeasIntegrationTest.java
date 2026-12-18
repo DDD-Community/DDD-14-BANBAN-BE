@@ -60,7 +60,9 @@ class TrendIdeasIntegrationTest {
                     "갤럭시", 2000, 300, Instant.EPOCH, List.of(new Category(18, "Technology")))));
     when(naver.interest(any(), any()))
         .thenReturn(
-            Map.of("갤럭시", List.of(new Interest(date.minusDays(1), 40), new Interest(date, 60))));
+            Map.of(
+                "갤럭시",
+                List.of(new Interest(date.minusDays(3), 40), new Interest(date.minusDays(1), 60))));
     when(naver.sources("갤럭시 기술"))
         .thenReturn(
             List.of(
@@ -162,7 +164,7 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.cards[0].keyword").value("갤럭시"))
         .andExpect(jsonPath("$.cards[0].aiAnalysis.rank").value(1))
         .andExpect(jsonPath("$.cards[0].aiAnalysis.idea").value("아이디어"))
-        .andExpect(jsonPath("$.cards[0].increasePercentage").doesNotExist())
+        .andExpect(jsonPath("$.cards[0].increasePercentage").value(50))
         .andExpect(jsonPath("$.cards[0].rank").doesNotExist())
         .andExpect(jsonPath("$.cards[0].sources[0].url").value("https://example.com/galaxy"));
     mvc.perform(

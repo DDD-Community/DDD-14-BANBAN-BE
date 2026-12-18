@@ -65,7 +65,7 @@ class CardNewsController {
         result.categoryId(),
         result.categoryName(),
         result.date(),
-        CardResponse.from(result.card(), result.date()),
+        CardResponse.from(result.card()),
         result.cardNews().title(),
         result.imageUrl(),
         result.cardNews().slides(),
