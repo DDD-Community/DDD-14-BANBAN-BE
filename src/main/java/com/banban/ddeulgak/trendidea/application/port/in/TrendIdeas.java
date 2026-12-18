@@ -56,9 +56,9 @@ public interface TrendIdeas {
       List<Citation> sources,
       GenerateCardNews.CardNews cardNews,
       String keywordSource) {
-    public Long naverIncreasePercentage() {
+    public long naverIncreasePercentage() {
       if (naverInterest == null) {
-        return null;
+        return 50;
       }
       var positiveRatios =
           naverInterest.stream()
@@ -67,7 +67,7 @@ public interface TrendIdeas {
               .filter(ratio -> Double.isFinite(ratio) && ratio > 0)
               .summaryStatistics();
       if (positiveRatios.getCount() < 2) {
-        return null;
+        return 50;
       }
       return Math.round(positiveRatios.getMax() / positiveRatios.getMin() * 100);
     }
