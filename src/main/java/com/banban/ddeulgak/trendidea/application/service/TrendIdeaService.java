@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -127,17 +128,25 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
       Category category = categories.getOrDefault(categoryId, trendCategory.category());
       List<String> history = store.recentKeywords(categoryId, date);
       var candidates = groups.getOrDefault(categoryId, Map.of());
+      Map<String, TrendEvidence> supplements =
+          candidates.size() < TrendIdeaAnalyzer.TOP_CARD_COUNT
+              ? supplementEvidence(
+                  date,
+                  category,
+                  trendCategory.supplementQueries(),
+                  List.copyOf(candidates.keySet()))
+              : Map.of();
       List<Trend> inputs =
-          candidates.isEmpty()
+          candidates.isEmpty() && supplements.isEmpty()
               ? history.stream()
                   .distinct()
                   .map(keyword -> new Trend(keyword, 0, 0, null, List.of(category)))
                   .toList()
               : List.copyOf(candidates.values());
-      Map<String, TrendEvidence> evidence = Map.of();
+      Map<String, TrendEvidence> evidence = new LinkedHashMap<>();
       if (!inputs.isEmpty()) {
         try {
-          evidence = collectEvidence(inputs, date, trendCategory.searchLabel(), sources);
+          evidence.putAll(collectEvidence(inputs, date, trendCategory.searchLabel(), sources));
         } catch (RuntimeException exception) {
           log.error(
               "Trend evidence collection failed for date {} category {} ({})",
@@ -146,12 +155,13 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
               exception.getMessage());
         }
       }
+      evidence.putAll(supplements);
       for (IdeaType ideaType : IdeaType.values()) {
         try {
           List<Card> cards = List.of();
           if (!evidence.isEmpty()) {
             try {
-              cards = analyze(category, ideaType, evidence);
+              cards = analyze(category, ideaType, date, evidence);
             } catch (RuntimeException exception) {
               log.error(
                   "Trend idea analysis failed for date {} category {} type {} ({}: {})",
@@ -186,6 +196,86 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
     }
   }
 
+  private Map<String, TrendEvidence> supplementEvidence(
+      LocalDate date, Category category, List<String> queries, List<String> existing) {
+    int missing = TrendIdeaAnalyzer.TOP_CARD_COUNT - existing.size();
+    List<List<Source>> results = new ArrayList<>();
+    for (String query : queries) {
+      try {
+        results.add(naver.supplementSources(query));
+      } catch (RuntimeException exception) {
+        log.error(
+            "Supplement keyword search failed for date {} category {} query {} ({})",
+            date,
+            category.id(),
+            query,
+            exception.getMessage());
+      }
+    }
+    Map<String, Source> unique = new LinkedHashMap<>();
+    Map<String, Integer> countsByType = new HashMap<>();
+    int maxResults = results.stream().mapToInt(List::size).max().orElse(0);
+    for (int index = 0; index < maxResults && unique.size() < 60; index++) {
+      for (List<Source> result : results) {
+        if (index >= result.size()) {
+          continue;
+        }
+        Source source = result.get(index);
+        int count = countsByType.getOrDefault(source.type(), 0);
+        if (count < 20 && unique.putIfAbsent(source.title().strip(), source) == null) {
+          countsByType.put(source.type(), count + 1);
+        }
+      }
+    }
+    if (unique.isEmpty()) {
+      return Map.of();
+    }
+    List<Source> pool = List.copyOf(unique.values());
+    Map<String, TrendEvidence> evidence = new LinkedHashMap<>();
+    Set<String> keywords = new HashSet<>();
+    existing.forEach(keyword -> keywords.add(keyword.toLowerCase(Locale.ROOT)));
+    try {
+      var selected =
+          analyzer.selectSupplementKeywords(
+              category, List.copyOf(unique.keySet()), existing, missing);
+      for (var selection : selected) {
+        String keyword = selection.keyword().strip();
+        if (keyword.isEmpty() || keywords.contains(keyword.toLowerCase(Locale.ROOT))) {
+          continue;
+        }
+        List<Source> cited =
+            selection.titleIds().stream()
+                .filter(id -> id >= 1 && id <= pool.size())
+                .distinct()
+                .map(id -> pool.get(id - 1))
+                .toList();
+        if (cited.stream()
+            .noneMatch(source ->
+                source
+                    .title()
+                    .toLowerCase(Locale.ROOT)
+                    .contains(keyword.toLowerCase(Locale.ROOT)))) {
+          continue;
+        }
+        keywords.add(keyword.toLowerCase(Locale.ROOT));
+        evidence.put(
+            keyword,
+            new TrendEvidence(
+                new Trend(keyword, 0, 0, null, List.of(category)), List.of(), cited, true));
+        if (evidence.size() == missing) {
+          break;
+        }
+      }
+    } catch (RuntimeException exception) {
+      log.error(
+          "Supplement keyword selection failed for date {} category {} ({})",
+          date,
+          category.id(),
+          exception.getMessage());
+    }
+    return evidence;
+  }
+
   private Map<String, TrendEvidence> collectEvidence(
       List<Trend> candidates,
       LocalDate date,
@@ -208,9 +298,14 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
   }
 
   private List<Card> analyze(
-      Category category, IdeaType ideaType, Map<String, TrendEvidence> evidence) {
-    List<Analysis> rankings = analyzer.analyze(category, ideaType, List.copyOf(evidence.values()));
-    int expectedCount = Math.max(evidence.size(), TrendIdeaAnalyzer.TOP_CARD_COUNT);
+      Category category, IdeaType ideaType, LocalDate date, Map<String, TrendEvidence> evidence) {
+    List<Analysis> rankings =
+        analyzer.analyze(
+            category,
+            ideaType,
+            List.copyOf(evidence.values()),
+            store.recentIdeas(category.id(), ideaType.name(), date));
+    int expectedCount = TrendIdeaAnalyzer.TOP_CARD_COUNT;
     if (rankings == null || rankings.size() != expectedCount) {
       throw new IllegalStateException(
           "GPT rankings count mismatch (expected "
@@ -270,9 +365,6 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
                 citations,
                 news));
       }
-    }
-    if (ideasByKeyword.size() != evidence.size()) {
-      throw new IllegalStateException("GPT did not cover every keyword");
     }
     return cards.stream().sorted(Comparator.comparingInt(Card::rank)).toList();
   }

@@ -13,10 +13,13 @@ import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Source;
 import com.banban.ddeulgak.trendidea.application.domain.TrendEvidence.Trend;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNews;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNewsIdea;
+import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.IdeaType;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Response;
 import com.banban.ddeulgak.trendidea.application.port.out.NaverEvidence;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.Analysis;
+import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.RecentIdea;
+import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.Supplement;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaStore;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendingSearches;
 import com.banban.ddeulgak.user.application.port.in.GetUserPreferenceUseCase;
@@ -60,21 +63,28 @@ class TrendIdeaServiceTest {
                 .toList());
     when(naver.sources(any())).thenReturn(List.of(SOURCE));
     when(naver.interest(any(), any())).thenReturn(Map.of());
-    when(gpt.analyze(eq(TECH), any(), any()))
+    var recent = List.of(new RecentIdea("키워드4", "이전 아이디어", "불편", List.of("기능")));
+    when(store.recentIdeas(TECH.id(), "PRACTICAL_TOOL", DATE)).thenReturn(recent);
+    when(gpt.analyze(eq(TECH), any(), any(), any()))
         .thenReturn(
-            List.of(
-                analysis(5, "키워드6", 1),
-                analysis(1, "키워드5", 1),
-                analysis(4, "키워드4", 1),
-                analysis(3, "키워드3", 1),
-                analysis(2, "키워드2", 1)));
-    when(gpt.analyze(eq(GAMES), any(), any()))
+            List.of(analysis(1, "키워드6", 1), analysis(2, "키워드5", 1), analysis(3, "키워드3", 1)));
+    when(gpt.analyze(eq(GAMES), any(), any(), any()))
         .thenReturn(
             List.of(analysis(1, "키워드6", 1), analysis(2, "키워드6", 1), analysis(3, "키워드6", 1)));
 
     service.collect(DATE);
     service.collect(DATE);
 
+    verify(gpt)
+        .analyze(
+            eq(TECH),
+            eq(IdeaType.PRACTICAL_TOOL),
+            org.mockito.ArgumentMatchers.argThat(candidates ->
+                candidates.stream()
+                    .map(candidate -> candidate.trend().keyword())
+                    .toList()
+                    .equals(List.of("키워드6", "키워드5", "키워드4", "키워드3", "키워드2"))),
+            eq(recent));
     verify(serpApi).koreanTrends();
     verify(naver).interest(List.of("키워드6", "키워드5", "키워드4", "키워드3", "키워드2"), DATE.minusDays(1));
     verify(naver).interest(List.of("키워드6"), DATE.minusDays(1));
@@ -89,7 +99,7 @@ class TrendIdeaServiceTest {
             .orElseThrow();
     assertThat(tech.cards())
         .extracting(card -> card.keyword())
-        .containsExactly("키워드5", "키워드2", "키워드3");
+        .containsExactly("키워드6", "키워드5", "키워드3");
     assertThat(tech.cards().getFirst().sources().getFirst().url()).isEqualTo(SOURCE.url());
     assertThat(
             snapshots.getAllValues().stream()
@@ -114,9 +124,9 @@ class TrendIdeaServiceTest {
     when(naver.interest(any(), any())).thenReturn(Map.of());
     when(naver.sources("수학자 기술")).thenReturn(List.of(SOURCE));
     when(naver.sources("수학자 게임")).thenReturn(List.of(SOURCE));
-    when(gpt.analyze(eq(TECH), any(), any()))
+    when(gpt.analyze(eq(TECH), any(), any(), any()))
         .thenReturn(List.of(analysis(1, "수학자", 2), analysis(2, "수학자", 1), analysis(3, "수학자", 1)));
-    when(gpt.analyze(eq(GAMES), any(), any()))
+    when(gpt.analyze(eq(GAMES), any(), any(), any()))
         .thenReturn(List.of(analysis(1, "수학자", 1), analysis(2, "수학자", 1), analysis(3, "수학자", 1)));
 
     service.collect(DATE);
@@ -135,7 +145,8 @@ class TrendIdeaServiceTest {
 
     service.collect(DATE);
 
-    verifyNoInteractions(naver, gpt);
+    verifyNoInteractions(gpt);
+    verify(naver, org.mockito.Mockito.never()).interest(any(), any());
     verify(store, org.mockito.Mockito.never()).save(any());
   }
 
@@ -146,7 +157,7 @@ class TrendIdeaServiceTest {
         .thenReturn(List.of(new Trend("보그", 100, 10, Instant.EPOCH, List.of(TECH))));
     when(naver.interest(any(), any())).thenReturn(Map.of());
     when(naver.sources("보그 기술")).thenReturn(List.of(SOURCE));
-    when(gpt.analyze(eq(TECH), any(), any()))
+    when(gpt.analyze(eq(TECH), any(), any(), any()))
         .thenReturn(
             IntStream.rangeClosed(1, 3)
                 .mapToObj(rank ->
@@ -184,9 +195,9 @@ class TrendIdeaServiceTest {
     when(store.recentKeywords(GAMES.id(), DATE)).thenReturn(List.of("보드게임"));
     when(naver.interest(any(), any())).thenReturn(Map.of());
     when(naver.sources(any())).thenReturn(List.of(SOURCE));
-    when(gpt.analyze(eq(new Category(2, "Shopping and Fashion")), any(), any()))
+    when(gpt.analyze(eq(new Category(2, "Shopping and Fashion")), any(), any(), any()))
         .thenReturn(List.of(analysis(1, "백화점", 1), analysis(2, "보그", 1), analysis(3, "보그", 1)));
-    when(gpt.analyze(eq(GAMES), any(), any()))
+    when(gpt.analyze(eq(GAMES), any(), any(), any()))
         .thenReturn(
             List.of(analysis(1, "보드게임", 1), analysis(2, "보드게임", 1), analysis(3, "보드게임", 1)));
 
@@ -233,7 +244,7 @@ class TrendIdeaServiceTest {
     var idea = mock(CardNewsIdea.class);
     when(idea.keyword()).thenReturn("보그");
     when(idea.picks()).thenReturn(List.of(1, 2, 3));
-    when(gpt.analyze(eq(TECH), any(), any()))
+    when(gpt.analyze(eq(TECH), any(), any(), any()))
         .thenReturn(
             List.of(
                 new Analysis(
@@ -263,7 +274,7 @@ class TrendIdeaServiceTest {
         .thenReturn(List.of("과거 키워드"));
     when(naver.interest(any(), any())).thenReturn(Map.of());
     when(naver.sources(org.mockito.ArgumentMatchers.startsWith("과거 키워드 "))).thenReturn(List.of());
-    when(gpt.analyze(any(), any(), any()))
+    when(gpt.analyze(any(), any(), any(), any()))
         .thenThrow(new IllegalStateException("OpenAI unavailable"));
 
     service.collect(DATE);
@@ -284,6 +295,53 @@ class TrendIdeaServiceTest {
                 assertThat(card.sources()).isEmpty();
                 assertThat(card.cardNews().idea().picks()).isEmpty();
               });
+        });
+  }
+
+  @Test
+  void supplementsTwoShoppingCandidatesWithOneKeywordFromNaverTitles() {
+    var shopping = new Category(2, "Beauty and Fashion");
+    when(store.claim(DATE)).thenReturn(true);
+    when(serpApi.koreanTrends())
+        .thenReturn(
+            List.of(
+                new Trend("백화점", 200, 10, Instant.EPOCH, List.of(shopping)),
+                new Trend("보그", 100, 10, Instant.EPOCH, List.of(shopping))));
+    when(naver.interest(any(), any())).thenReturn(Map.of());
+    when(naver.sources(any()))
+        .thenReturn(
+            List.of(new Source("news", "올리브영 뷰티 팝업", "신제품 소개", "https://example.com/pop-up")));
+    when(naver.supplementSources("패션 신상품"))
+        .thenReturn(
+            List.of(new Source("news", "올리브영 뷰티 팝업", "신제품 소개", "https://example.com/pop-up")));
+    when(gpt.selectSupplementKeywords(
+            new Category(2, "Shopping and Fashion"),
+            List.of("올리브영 뷰티 팝업"),
+            List.of("백화점", "보그"),
+            1))
+        .thenReturn(List.of(new Supplement("올리브영", List.of(1))));
+    when(gpt.analyze(any(), any(), any(), any()))
+        .thenReturn(List.of(analysis(1, "백화점", 1), analysis(2, "보그", 1), analysis(3, "올리브영", 1)));
+
+    service.collect(DATE);
+
+    verify(naver).supplementSources("패션 신상품");
+    verify(naver).supplementSources("뷰티 신제품");
+    verify(naver).supplementSources("브랜드 팝업");
+    verify(gpt)
+        .selectSupplementKeywords(
+            new Category(2, "Shopping and Fashion"),
+            List.of("올리브영 뷰티 팝업"),
+            List.of("백화점", "보그"),
+            1);
+    var snapshot = ArgumentCaptor.forClass(Response.class);
+    verify(store, org.mockito.Mockito.times(3)).save(snapshot.capture());
+    assertThat(snapshot.getAllValues())
+        .allSatisfy(result -> {
+          var supplemental = result.cards().get(2);
+          assertThat(supplemental.keyword()).isEqualTo("올리브영");
+          assertThat(supplemental.searchVolume()).isNull();
+          assertThat(supplemental.increasePercentage()).isNull();
         });
   }
 

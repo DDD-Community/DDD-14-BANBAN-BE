@@ -90,11 +90,20 @@ class NaverApiHubClient implements NaverEvidence {
 
   @Override
   public List<Source> sources(String keyword) {
+    return sources(keyword, 10, 10);
+  }
+
+  @Override
+  public List<Source> supplementSources(String keyword) {
+    return sources(keyword, 20, 20);
+  }
+
+  private List<Source> sources(String keyword, int newsDisplay, int communityDisplay) {
     List<Source> sources = new ArrayList<>();
     Set<String> seenUrls = new HashSet<>();
     Set<List<String>> seenContent = new HashSet<>();
     for (String type : List.of("news", "blog", "cafearticle")) {
-      int display = type.equals("news") ? 5 : 8;
+      int display = type.equals("news") ? newsDisplay : communityDisplay;
       JsonNode response =
           requestJson(
               "NAVER " + type,

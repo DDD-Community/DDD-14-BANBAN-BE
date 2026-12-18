@@ -4,7 +4,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-public record TrendEvidence(Trend trend, List<Interest> naverInterest, List<Source> sources) {
+public record TrendEvidence(
+    Trend trend, List<Interest> naverInterest, List<Source> sources, boolean naverSupplement) {
+  public TrendEvidence(Trend trend, List<Interest> naverInterest, List<Source> sources) {
+    this(trend, naverInterest, sources, false);
+  }
 
   public record Trend(
       String keyword,

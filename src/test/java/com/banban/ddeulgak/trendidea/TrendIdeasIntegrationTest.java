@@ -73,7 +73,7 @@ class TrendIdeasIntegrationTest {
         users
             .register(new RegisterUserCommand("DEV_AI", "MEME_TREND", LocalTime.NOON, false))
             .userId();
-    when(gpt.analyze(any(), eq(IdeaType.MEME_TREND), any()))
+    when(gpt.analyze(any(), eq(IdeaType.MEME_TREND), any(), any()))
         .thenReturn(
             List.of(
                 new Analysis(
@@ -81,7 +81,7 @@ class TrendIdeasIntegrationTest {
                 extraCard(2, "밈 편집기"),
                 extraCard(3, "밈 공유함")),
             List.of());
-    when(gpt.analyze(any(), eq(IdeaType.PRACTICAL_TOOL), any()))
+    when(gpt.analyze(any(), eq(IdeaType.PRACTICAL_TOOL), any(), any()))
         .thenReturn(
             List.of(
                 new Analysis(
@@ -122,7 +122,7 @@ class TrendIdeasIntegrationTest {
                 extraCard(3, "가격 이력")),
             List.of());
 
-    when(gpt.analyze(any(), eq(IdeaType.MONETIZATION), any())).thenReturn(List.of());
+    when(gpt.analyze(any(), eq(IdeaType.MONETIZATION), any(), any())).thenReturn(List.of());
     collector.collect(date);
     collector.collect(date.plusDays(1));
     clearInvocations(serpApi, naver, gpt);
@@ -220,7 +220,7 @@ class TrendIdeasIntegrationTest {
 
     LocalDate fallbackDate = date.plusDays(2);
     when(serpApi.koreanTrends()).thenReturn(List.of());
-    when(gpt.analyze(any(), eq(IdeaType.PRACTICAL_TOOL), any()))
+    when(gpt.analyze(any(), eq(IdeaType.PRACTICAL_TOOL), any(), any()))
         .thenReturn(List.of(extraCard(1, "발표 달력"), extraCard(2, "가격 비교"), extraCard(3, "기능 비교")));
     collector.collect(fallbackDate);
 

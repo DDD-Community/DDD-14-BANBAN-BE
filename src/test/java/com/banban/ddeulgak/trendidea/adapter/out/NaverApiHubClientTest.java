@@ -9,6 +9,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -43,6 +44,47 @@ class NaverApiHubClientTest {
               "test-secret");
       assertThat(client.interest(List.of("갤럭시"), date))
           .containsEntry("갤럭시", List.of(new Interest(date, 100)));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void requestsTenResultsPerCardSourceTypeAndTwentyPerSupplementSourceType() throws Exception {
+    var requests = new ConcurrentLinkedQueue<String>();
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/search/v1/",
+        exchange -> {
+          try (exchange) {
+            requests.add(exchange.getRequestURI().toString());
+            byte[] body = "{\"items\":[]}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+          }
+        });
+    server.start();
+    try {
+      var client =
+          new NaverApiHubClient(
+              new JsonMapper(),
+              "http://127.0.0.1:" + server.getAddress().getPort(),
+              "test-id",
+              "test-secret");
+      client.sources("fashion");
+      assertThat(requests)
+          .containsExactly(
+              "/search/v1/news?query=fashion&display=10&sort=sim",
+              "/search/v1/blog?query=fashion&display=10&sort=sim",
+              "/search/v1/cafearticle?query=fashion&display=10&sort=sim");
+      requests.clear();
+
+      client.supplementSources("fashion");
+      assertThat(requests)
+          .containsExactly(
+              "/search/v1/news?query=fashion&display=20&sort=sim",
+              "/search/v1/blog?query=fashion&display=20&sort=sim",
+              "/search/v1/cafearticle?query=fashion&display=20&sort=sim");
     } finally {
       server.stop(0);
     }

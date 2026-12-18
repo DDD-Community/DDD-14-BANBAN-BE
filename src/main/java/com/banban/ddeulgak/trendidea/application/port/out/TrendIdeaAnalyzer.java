@@ -9,7 +9,18 @@ import java.util.List;
 public interface TrendIdeaAnalyzer {
   int TOP_CARD_COUNT = 3;
 
-  List<Analysis> analyze(Category category, IdeaType ideaType, List<TrendEvidence> candidates);
+  List<Analysis> analyze(
+      Category category,
+      IdeaType ideaType,
+      List<TrendEvidence> candidates,
+      List<RecentIdea> recentIdeas);
+
+  List<Supplement> selectSupplementKeywords(
+      Category category, List<String> titles, List<String> existing, int count);
+
+  record RecentIdea(String keyword, String idea, String painPoints, List<String> coreFeatures) {}
+
+  record Supplement(String keyword, List<Integer> titleIds) {}
 
   record Analysis(
       int rank,

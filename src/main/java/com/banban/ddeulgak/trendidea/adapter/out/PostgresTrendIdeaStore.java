@@ -2,6 +2,7 @@ package com.banban.ddeulgak.trendidea.adapter.out;
 
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.PopularKeywords;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Response;
+import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.RecentIdea;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaStore;
 import java.time.LocalDate;
 import java.util.List;
@@ -109,6 +110,28 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
                 .distinct()
                 .limit(5)
                 .toList());
+  }
+
+  @Override
+  public List<RecentIdea> recentIdeas(int categoryId, String ideaType, LocalDate before) {
+    return jdbc
+        .query(
+            """
+            SELECT payload FROM trend_idea_snapshot
+            WHERE category_id = ? AND idea_type = ? AND run_date >= ? AND run_date < ?
+            ORDER BY run_date DESC
+            """,
+            (result, row) -> json.readValue(result.getString("payload"), Response.class),
+            categoryId,
+            ideaType,
+            before.minusDays(7),
+            before)
+        .stream()
+        .flatMap(response -> response.cards().stream())
+        .map(card ->
+            new RecentIdea(card.keyword(), card.idea(), card.painPoints(), card.coreFeatures()))
+        .distinct()
+        .toList();
   }
 
   @Override

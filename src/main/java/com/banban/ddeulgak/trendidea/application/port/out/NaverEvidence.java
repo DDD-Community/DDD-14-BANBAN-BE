@@ -10,4 +10,6 @@ public interface NaverEvidence {
   Map<String, List<Interest>> interest(List<String> keywords, LocalDate endDate);
 
   List<Source> sources(String keyword);
+
+  List<Source> supplementSources(String keyword);
 }
