@@ -37,7 +37,7 @@ class TrendIdeaController {
         result.categoryId(),
         result.categoryName(),
         result.date(),
-        result.cards().stream().map(CardResponse::from).toList());
+        result.cards().stream().map(card -> CardResponse.from(card, result.date())).toList());
   }
 
   @GetMapping("/api/v1/trend-ideas/popular-keywords")
@@ -51,18 +51,19 @@ class TrendIdeaController {
   record CardResponse(
       String keyword,
       Long searchVolume,
-      Long increasePercentage,
+      @io.swagger.v3.oas.annotations.media.Schema(description = "네이버 상대 검색 관심도의 전일 대비 변화율(%)")
+          Long increasePercentage,
       Instant startedAt,
       List<Interest> naverInterest,
       AiAnalysis aiAnalysis,
       List<Citation> sources,
       String keywordSource) {
 
-    static CardResponse from(Card card) {
+    static CardResponse from(Card card, LocalDate date) {
       return new CardResponse(
           card.keyword(),
           card.searchVolume(),
-          card.increasePercentage(),
+          card.naverIncreasePercentage(date),
           card.startedAt(),
           card.naverInterest(),
           new AiAnalysis(

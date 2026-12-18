@@ -68,7 +68,7 @@ class TrendIdeaServiceTest {
         .singleElement()
         .satisfies(
             group -> assertThat(group.keywords()).containsExactly("FC 26", "Steam 할인", "게임 패치"));
-    verify(naver).interest(List.of("FC 26", "Steam 할인", "게임 패치"), DATE.minusDays(1));
+    verify(naver).interest(List.of("FC 26", "Steam 할인", "게임 패치"), DATE);
   }
 
   @Test
@@ -112,8 +112,8 @@ class TrendIdeaServiceTest {
                     .equals(List.of("키워드6", "키워드5", "키워드3"))),
             eq(recent));
     verify(serpApi).koreanTrends();
-    verify(naver).interest(List.of("키워드6", "키워드5", "키워드3"), DATE.minusDays(1));
-    verify(naver).interest(List.of("키워드6", "게임 패치", "게임 대회"), DATE.minusDays(1));
+    verify(naver).interest(List.of("키워드6", "키워드5", "키워드3"), DATE);
+    verify(naver).interest(List.of("키워드6", "게임 패치", "게임 대회"), DATE);
     verify(naver).sources("키워드6 기술");
     verify(naver).sources("키워드6 게임");
     var snapshots = ArgumentCaptor.forClass(Response.class);
@@ -227,7 +227,7 @@ class TrendIdeaServiceTest {
 
     service.collect(DATE);
 
-    verify(naver).interest(List.of("백화점", "보그", "올리브영"), DATE.minusDays(1));
+    verify(naver).interest(List.of("백화점", "보그", "올리브영"), DATE);
     verify(naver).sources("백화점 패션");
     verify(naver).sources("보그 패션");
     var snapshots = ArgumentCaptor.forClass(Response.class);
@@ -393,7 +393,7 @@ class TrendIdeaServiceTest {
             assertThat(group.keywords()).containsExactly("백화점", "올리브영", "패션위크", "리페라", "코링코"));
     verify(naver, org.mockito.Mockito.never()).sources("리페라 패션");
     verify(naver, org.mockito.Mockito.never()).sources("코링코 패션");
-    verify(naver).interest(List.of("백화점", "올리브영", "패션위크"), DATE.minusDays(1));
+    verify(naver).interest(List.of("백화점", "올리브영", "패션위크"), DATE);
     var snapshot = ArgumentCaptor.forClass(Response.class);
     verify(store, org.mockito.Mockito.times(3)).save(snapshot.capture());
     assertThat(snapshot.getAllValues())

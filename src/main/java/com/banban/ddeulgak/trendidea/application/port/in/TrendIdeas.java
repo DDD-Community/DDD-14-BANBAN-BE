@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.UUID;
 
 public interface TrendIdeas {
@@ -55,7 +56,28 @@ public interface TrendIdeas {
       List<String> coreFeatures,
       List<Citation> sources,
       GenerateCardNews.CardNews cardNews,
-      String keywordSource) {}
+      String keywordSource) {
+    public Long naverIncreasePercentage(LocalDate snapshotDate) {
+      if (snapshotDate == null || naverInterest == null) {
+        return null;
+      }
+      var today = ratioOn(snapshotDate);
+      var yesterday = ratioOn(snapshotDate.minusDays(1));
+      if (today.isEmpty() || yesterday.isEmpty() || yesterday.getAsDouble() <= 0) {
+        return null;
+      }
+      double baseline = yesterday.getAsDouble();
+      return Math.round((today.getAsDouble() - baseline) / baseline * 100);
+    }
+
+    private OptionalDouble ratioOn(LocalDate date) {
+      return naverInterest.stream()
+          .filter(point -> date.equals(point.date()))
+          .mapToDouble(Interest::ratio)
+          .filter(ratio -> Double.isFinite(ratio) && ratio >= 0)
+          .findFirst();
+    }
+  }
 
   record Interest(LocalDate date, double ratio) {}
 

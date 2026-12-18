@@ -33,7 +33,7 @@ record BookmarksResponse(
           result.idea().categoryId(),
           result.idea().categoryName(),
           result.idea().date(),
-          CardResponse.from(result.idea().card()));
+          CardResponse.from(result.idea().card(), result.idea().date()));
     }
   }
 
@@ -46,11 +46,11 @@ record BookmarksResponse(
       AiAnalysis aiAnalysis,
       List<Citation> sources) {
 
-    static CardResponse from(Card card) {
+    static CardResponse from(Card card, LocalDate date) {
       return new CardResponse(
           card.keyword(),
           card.searchVolume(),
-          card.increasePercentage(),
+          card.naverIncreasePercentage(date),
           card.startedAt(),
           card.naverInterest(),
           new AiAnalysis(

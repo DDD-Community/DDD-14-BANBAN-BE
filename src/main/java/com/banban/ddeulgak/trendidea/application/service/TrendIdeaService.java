@@ -338,7 +338,7 @@ class TrendIdeaService implements CollectTrendIdeas, TrendIdeas {
       Map<String, List<Source>> sources) {
     Map<String, List<TrendEvidence.Interest>> interest = Map.of();
     try {
-      interest = naver.interest(List.copyOf(evidence.keySet()), date.minusDays(1));
+      interest = naver.interest(List.copyOf(evidence.keySet()), date);
     } catch (RuntimeException exception) {
       log.error(
           "Trend interest collection failed for date {} category {} ({})",
