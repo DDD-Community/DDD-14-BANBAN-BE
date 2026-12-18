@@ -25,6 +25,7 @@ import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.IdeaType;
 import com.banban.ddeulgak.trendidea.application.port.out.NaverEvidence;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.Analysis;
+import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaAnalyzer.Supplement;
 import com.banban.ddeulgak.trendidea.application.port.out.TrendingSearches;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserUseCase;
@@ -65,6 +66,18 @@ class TrendIdeasIntegrationTest {
                 new Source("news", "갤럭시 소식", "발췌문", "https://example.com/galaxy"),
                 new Source("blog", "갤럭시 반응", "반응", "https://example.com/reaction"),
                 new Source("cafearticle", "갤럭시 후기", "후기", "https://example.com/review")));
+    when(naver.supplementSources("AI 도구"))
+        .thenReturn(
+            List.of(
+                new Source("news", "갤럭시 발표 및 AI 도구 테스트", "기사", "https://example.com/supplement")));
+    when(gpt.selectSupplementKeywords(eq(new Category(18, "Technology")), any(), any(), eq(3)))
+        .thenAnswer(invocation -> {
+          List<String> existing = invocation.getArgument(2);
+          return List.of(
+              new Supplement("갤럭시", existing.isEmpty() ? List.of(1) : List.of()),
+              new Supplement("발표", List.of(1)),
+              new Supplement("AI 도구", List.of(1)));
+        });
     UUID toolUser =
         users
             .register(new RegisterUserCommand("DEV_AI", "PRACTICAL_TOOL", LocalTime.NOON, false))
@@ -241,6 +254,16 @@ class TrendIdeasIntegrationTest {
   }
 
   private Analysis extraCard(int rank, String idea) {
-    return new Analysis(rank, "갤럭시", "배경", "반응", "불편", idea, "고객", List.of("기능"), List.of(1), null);
+    return new Analysis(
+        rank,
+        List.of("갤럭시", "발표", "AI 도구").get(rank - 1),
+        "배경",
+        "반응",
+        "불편",
+        idea,
+        "고객",
+        List.of("기능"),
+        List.of(1),
+        null);
   }
 }
