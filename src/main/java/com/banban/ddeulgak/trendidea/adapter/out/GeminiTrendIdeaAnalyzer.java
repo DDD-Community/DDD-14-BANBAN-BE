@@ -16,10 +16,10 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 @Component
-class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
+class GeminiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
   private static final String PROMPT =
       """
-      너는 사이드 프로젝트 아이디어를 카드뉴스로 소개하는 에디터.
+      너는 트렌드에서 사용자 니즈와 시장 기회를 찾아 사이드 프로젝트를 제안하는 카드뉴스 에디터.
       키워드와 자료를 보고 1인 개발자가 주말 1~3번에 만들 수 있는 첫 버전 제안.
       기사를 요약하거나 소식을 정리하는 게 아니라, 자료 속 사람들의 행동을 보고 "이거 만들어 보면 어때?"를 던지는 것이 목적.
 
@@ -89,6 +89,20 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       - 자료 속 반응이 약하면 headline에 속마음 따옴표를 지어내지 않고, 자료에 보인 반응을 그대로 요약한다
       - 키워드가 기사 문장처럼 길면(예: "토박스코리아 뽀로로 IP 협업 신상품 출시") 제목·hook·idea_name에는 사람들이 부르는 짧은 이름(예: "뽀로로 협업 신발")으로 쓴다. keyword 칸에는 원문을 유지한다
       - 이 카드도 다른 카드와 똑같이 [관심 유형]과 [문구 다양화]를 따른다
+
+      [아이디어를 도출하는 순서]
+
+      아래 단계는 키워드별로 수행하고, 분석 결과는 기존 출력 항목에 필요한 만큼만 반영한다.
+
+      1. 자료 정제: 키워드가 가리키는 대상을 먼저 확정하고 관련 없는 자료와 중복 보도는 분석에서 빼기. 같은 원출처에서 파생된 여러 글을 독립된 근거로 세지 않기. 최신성, 다양성, 신뢰성과 자료가 직접 뒷받침하는 범위 확인.
+      2. 관심 배경: 어떤 집단이 어떤 목적으로 관심을 보이는지 파악하고 직접 계기와 그 배경을 구분. 자료가 뒷받침하면 소비 행동 변화와 관련 맥락을 설명하고, 일회성 화제인지 반복될 변화인지 판단. 검색 지표만으로 관심의 원인, 구매 수요, 지불 의사를 단정하지 않기.
+      3. 사용자 니즈: 누가 언제 무엇을 하다가 막히는지, 지금 쓰는 방법의 한계와 원하는 결과가 무엇인지 파악. 발생 빈도·심각성·지속성은 근거 범위에서 판단. 직접 확인한 행동·불만, 자료에서 추론한 니즈, 검증이 필요한 가설을 명확히 구분.
+      4. 문제 일반화: 특정 브랜드나 사건이 사라져도 같은 문제가 반복되는지 검토. 원래 대상과의 연결을 유지하면서 유사한 상황이나 고객에게 확장할 여지가 있는지 판단. 자료 밖의 시장이나 수요를 사실처럼 쓰지 않기.
+      5. 적합성 판단: 대상 고객, 문제의 반복성, 실행 가능성, 근거의 강도를 비교해 적합성이 낮은 아이디어 후보는 버리기. MONETIZATION은 지불 주체·이유와 수익 방식의 타당성도 검토. 근거가 약하면 검증된 사업 기회처럼 쓰지 않고 확인 가능한 범위에서 작은 첫 버전과 검증할 가설을 제안. 카드 수와 키워드 처리에는 [확정 키워드와 자료 선정]을 적용.
+      6. 대안 설계: 사용자가 문제를 해결하는 방식이 서로 다른 후보를 여러 개 검토. 상황에 따라 온라인·오프라인, 물리적 상품, 개인·사업자 대상 방식을 고려하고, 첫 버전은 1인 개발자가 주말 1~3번에 검증할 수 있는 범위로 제한. 단순 정보 정리·추천·중개를 기본값으로 쓰거나 AI 사용 자체를 목적으로 삼지 않기.
+      7. 검토 및 선별: 실제 불편을 줄이는지, 기존 해결 방식보다 어떤 가치가 있는지, 키워드·관심 유형과 연결되는지 비교. 기능과 제공 가치가 비슷한 후보는 하나로 합치고, 화제성에만 기대거나 실행이 어려운 후보는 제외. 경쟁 서비스 부재, 시장 규모, 매출 전망을 지어내지 않기.
+
+      선택한 아이디어는 사용자 문제 → 해결 방법 → 사용자가 얻는 가치가 이어지게 작성. 실현 방법, 확장 가능성, 리스크와 검증할 점은 후보 비교에 사용하고, 출력에는 기존 필드의 길이와 형식에 맞는 핵심만 남김.
 
       [후보 분석 및 아이디어]
 
@@ -227,11 +241,11 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       """;
 
   private final JsonMapper json;
-  private final TrendOpenAiClient openAi;
+  private final TrendGeminiClient gemini;
 
-  OpenAiTrendIdeaAnalyzer(JsonMapper json, TrendOpenAiClient openAi) {
+  GeminiTrendIdeaAnalyzer(JsonMapper json, TrendGeminiClient gemini) {
     this.json = json;
-    this.openAi = openAi;
+    this.gemini = gemini;
   }
 
   @Override
@@ -254,23 +268,23 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
                 recentIdeas,
                 "candidates",
                 candidates.stream().map(this::candidatePayload).toList()));
-    String content = openAi.generateCards(PROMPT, input, responseFormat(candidates, imageKey));
+    String content = gemini.complete(PROMPT, input, responseFormat(candidates, imageKey));
     try {
       List<Analysis> rankings = new ArrayList<>();
       JsonNode payload = json.readTree(content);
-      JsonNode excluded = TrendHttp.array(payload, "excluded", "OpenAI");
-      for (JsonNode row : TrendHttp.array(payload, "rankings", "OpenAI")) {
+      JsonNode excluded = TrendHttp.array(payload, "excluded", "Gemini");
+      for (JsonNode row : TrendHttp.array(payload, "rankings", "Gemini")) {
         int position = rankings.size() + 1;
         if (!row.path("rank").isIntegralNumber() || !row.path("rank").canConvertToInt()) {
           throw new IllegalStateException(
-              "OpenAI rankings item " + position + " has an invalid rank");
+              "Gemini rankings item " + position + " has an invalid rank");
         }
         if (!row.path("sourceIds").isArray()
             || row.path("sourceIds")
                 .valueStream()
                 .anyMatch(id -> !id.isIntegralNumber() || !id.canConvertToInt())) {
           throw new IllegalStateException(
-              "OpenAI rank " + row.path("rank").asInt() + " has invalid sourceIds");
+              "Gemini rank " + row.path("rank").asInt() + " has invalid sourceIds");
         }
         Analysis analysis;
         try {
@@ -279,7 +293,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
           analysis = json.treeToValue(analysisFields, Analysis.class);
         } catch (tools.jackson.core.JacksonException exception) {
           throw new IllegalStateException(
-              "OpenAI rankings item "
+              "Gemini rankings item "
                   + position
                   + " could not be decoded ("
                   + exception.getClass().getSimpleName()
@@ -288,17 +302,17 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
         var news = analysis.cardNews();
         if (news == null || blank(news.title())) {
           throw new IllegalStateException(
-              "OpenAI rank " + analysis.rank() + " has missing cardNews or blank title");
+              "Gemini rank " + analysis.rank() + " has missing cardNews or blank title");
         }
         if (news.slides() == null || news.slides().size() != 3) {
           throw new IllegalStateException(
-              "OpenAI rank " + analysis.rank() + " must have 3 cardNews.slides");
+              "Gemini rank " + analysis.rank() + " must have 3 cardNews.slides");
         }
         for (int index = 0; index < news.slides().size(); index++) {
           var slide = news.slides().get(index);
           if (slide == null || blank(slide.heading()) || blank(slide.body())) {
             throw new IllegalStateException(
-                "OpenAI rank "
+                "Gemini rank "
                     + analysis.rank()
                     + " has a missing slide or blank heading/body at slide "
                     + (index + 1));
@@ -313,7 +327,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
       return rankings;
     } catch (tools.jackson.core.JacksonException exception) {
       throw new IllegalStateException(
-          "OpenAI returned invalid analysis JSON (" + exception.getClass().getSimpleName() + ")");
+          "Gemini returned invalid analysis JSON (" + exception.getClass().getSimpleName() + ")");
     }
   }
 
@@ -336,7 +350,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
                 "keywords",
                 Map.of("type", "array", "minItems", count, "maxItems", count, "items", item)));
     String content =
-        openAi.selectKeywords(
+        gemini.complete(
             """
             너는 트렌드 리서처다. 입력 카테고리에서 한국 사용자가 관심을 가질 구체적인 키워드 count개를 고른다.
             existing은 SerpApi가 반환한 원문 후보, titlesById는 NAVER 뉴스·블로그·카페 제목이다.
@@ -369,7 +383,7 @@ class OpenAiTrendIdeaAnalyzer implements TrendIdeaAnalyzer {
                 "json_schema",
                 "json_schema",
                 Map.of("name", "supplement_keywords", "strict", true, "schema", schema)));
-    return TrendHttp.array(json.readTree(content), "keywords", "OpenAI supplement keywords")
+    return TrendHttp.array(json.readTree(content), "keywords", "Gemini supplement keywords")
         .valueStream()
         .map(row -> json.treeToValue(row, Supplement.class))
         .toList();

@@ -39,7 +39,6 @@ trend-ideas:
   naver-base-url: ${NAVER_API_HUB_BASE_URL:https://naverapihub.apigw.ntruss.com}
   naver-client-id: ${NAVER_API_HUB_CLIENT_ID:}
   naver-client-secret: ${NAVER_API_HUB_CLIENT_SECRET:}
-  openai-base-url: ${OPENAI_BASE_URL:https://api.openai.com}
-  openai-key: ${OPENAI_API_KEY:}
-  openai-keyword-model: ${OPENAI_KEYWORD_MODEL:gpt-4.1-mini}
-  openai-card-model: ${OPENAI_CARD_MODEL:gpt-5.4-mini}
+  gemini-base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
+  gemini-key: ${GEMINI_API_KEY:}
+  gemini-model: ${GEMINI_MODEL:gemini-3.5-flash-lite}

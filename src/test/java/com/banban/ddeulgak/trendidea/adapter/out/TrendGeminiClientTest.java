@@ -10,20 +10,22 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
-class TrendOpenAiClientTest {
+class TrendGeminiClientTest {
   @ParameterizedTest
-  @CsvSource({"true, gpt-5.4-mini, low", "false, gpt-4.1-mini, ''"})
-  void sendsModelSpecificReasoningAndReportsTruncatedCompletion(
-      boolean generateCards, String model, String effort)
+  @ValueSource(strings = {"supplement_keywords", "trend_idea_rankings"})
+  void sendsGeminiStructuredRequestAndReportsTruncatedCompletion(String schemaName)
       throws Exception {
     var requestBody = new AtomicReference<String>();
+    var authorization = new AtomicReference<String>();
     HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     server.createContext(
-        "/v1/chat/completions",
+        "/v1beta/openai/chat/completions",
         exchange -> {
           try (exchange) {
+            authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
             requestBody.set(
                 new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] response =
@@ -34,7 +36,7 @@ class TrendOpenAiClientTest {
                 """
                     .getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
-            exchange.getResponseHeaders().set("x-request-id", "req-length");
+            exchange.getResponseHeaders().set("x-goog-request-id", "req-length");
             exchange.sendResponseHeaders(200, response.length);
             exchange.getResponseBody().write(response);
           }
@@ -42,20 +44,16 @@ class TrendOpenAiClientTest {
     server.start();
     try {
       var client =
-          new TrendOpenAiClient(
+          new TrendGeminiClient(
               new JsonMapper(),
               "http://127.0.0.1:" + server.getAddress().getPort(),
               "test-key",
-              "gpt-4.1-mini",
-              "gpt-5.4-mini");
-      assertThatThrownBy(
-              () -> {
-                if (generateCards) {
-                  client.generateCards("prompt", "input", Map.of());
-                } else {
-                  client.selectKeywords("prompt", "input", Map.of());
-                }
-              })
+              "gemini-3.5-flash-lite");
+      var responseFormat =
+          Map.of(
+              "type", "json_schema",
+              "json_schema", Map.of("name", schemaName, "schema", Map.of("type", "object")));
+      assertThatThrownBy(() -> client.complete("prompt", "input", responseFormat))
           .hasMessageContaining(
               "request_id=req-length",
               "finish_reason=length",
@@ -66,8 +64,10 @@ class TrendOpenAiClientTest {
               "reasoning_tokens=50")
           .hasMessageNotContaining("partial-content");
       var request = new JsonMapper().readTree(requestBody.get());
-      assertThat(request.path("model").asString()).isEqualTo(model);
-      assertThat(request.path("reasoning_effort").asString("")).isEqualTo(effort);
+      assertThat(authorization.get()).isEqualTo("Bearer test-key");
+      assertThat(request.path("model").asString()).isEqualTo("gemini-3.5-flash-lite");
+      assertThat(request.path("response_format").path("json_schema").path("name").asString())
+          .isEqualTo(schemaName);
     } finally {
       server.stop(0);
     }
@@ -85,7 +85,7 @@ class TrendOpenAiClientTest {
       int status, String type, String code, String param) throws Exception {
     HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     server.createContext(
-        "/v1/chat/completions",
+        "/v1beta/openai/chat/completions",
         exchange -> {
           try (exchange) {
             byte[] response =
@@ -103,15 +103,14 @@ class TrendOpenAiClientTest {
     server.start();
     try {
       var client =
-          new TrendOpenAiClient(
+          new TrendGeminiClient(
               new JsonMapper(),
               "http://127.0.0.1:" + server.getAddress().getPort(),
               "test-key",
-              "test-keyword-model",
-              "test-card-model");
-      assertThatThrownBy(() -> client.selectKeywords("prompt", "input", Map.of()))
+              "gemini-3.5-flash-lite");
+      assertThatThrownBy(() -> client.complete("prompt", "input", Map.of()))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("OpenAI HTTP " + status)
+          .hasMessageContaining("Gemini HTTP " + status)
           .hasMessageContaining("request_id=req-test")
           .hasMessageContaining("type=" + type)
           .hasMessageContaining("code=" + code)
