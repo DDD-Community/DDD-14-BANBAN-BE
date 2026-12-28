@@ -23,7 +23,7 @@ class RegisterUserService implements RegisterUserUseCase {
   @Override
   @Transactional
   public RegisterUserResult register(RegisterUserCommand command) {
-    User user = userRepository.save(User.create());
+    User user = userRepository.create();
     userPreferenceRepository.save(
         new UserPreference(
             user.id(),

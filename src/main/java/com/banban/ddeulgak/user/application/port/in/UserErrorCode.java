@@ -10,7 +10,8 @@ import lombok.experimental.Accessors;
 @Accessors(fluent = true)
 @RequiredArgsConstructor
 public enum UserErrorCode implements ErrorCode {
-  USER_NOT_FOUND(ErrorType.NOT_FOUND);
+  USER_NOT_FOUND(ErrorType.NOT_FOUND),
+  NICKNAME_ALREADY_EXISTS(ErrorType.CONFLICT);
 
   private final ErrorType type;
 }

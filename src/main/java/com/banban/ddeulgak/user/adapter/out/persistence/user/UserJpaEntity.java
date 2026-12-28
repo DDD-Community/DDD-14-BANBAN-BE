@@ -22,6 +22,8 @@ class UserJpaEntity {
   @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
   private UUID id;
 
+  private String nickname;
+
   @CreationTimestamp private Instant createdAt;
 
   @UpdateTimestamp private Instant updatedAt;
