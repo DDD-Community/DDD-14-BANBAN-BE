@@ -1,6 +1,7 @@
 package com.banban.ddeulgak.trendidea.adapter.out;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,20 +33,32 @@ class TrendGeminiClient {
     this.model = model;
   }
 
+  record Completion(
+      String content, String response, String model, int promptTokens, int outputTokens) {}
+
   String complete(String prompt, String input, Map<String, ?> responseFormat) {
+    return exchange(prompt, input, responseFormat).content();
+  }
+
+  Completion exchange(String prompt, String input, Map<String, ?> responseFormat) {
+    return exchange(prompt, input, responseFormat, null);
+  }
+
+  Completion exchange(
+      String prompt, String input, Map<String, ?> responseFormat, Integer maxTokens) {
     if (apiKey.isBlank()) {
       throw new IllegalStateException("Gemini API key is missing (GEMINI_API_KEY)");
     }
-    var body =
-        Map.of(
-            "model",
-            model,
-            "response_format",
-            responseFormat,
-            "messages",
-            List.of(
-                Map.of("role", "system", "content", prompt),
-                Map.of("role", "user", "content", input)));
+    Map<String, Object> body = new HashMap<>();
+    body.put("model", model);
+    body.put("response_format", responseFormat);
+    body.put(
+        "messages",
+        List.of(
+            Map.of("role", "system", "content", prompt), Map.of("role", "user", "content", input)));
+    if (maxTokens != null) {
+      body.put("max_tokens", maxTokens);
+    }
     ResponseEntity<byte[]> response =
         TrendHttp.request(
             "Gemini",
@@ -108,7 +121,10 @@ class TrendGeminiClient {
               + completionUsage(payload)
               + ")");
     }
-    return content;
+    int promptTokens = payload.path("usage").path("prompt_tokens").asInt(0);
+    int totalTokens = payload.path("usage").path("total_tokens").asInt(promptTokens);
+    return new Completion(
+        content, payload.toString(), model, promptTokens, totalTokens - promptTokens);
   }
 
   private String completionUsage(JsonNode payload) {

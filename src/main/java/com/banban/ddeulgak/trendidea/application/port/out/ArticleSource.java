@@ -10,6 +10,8 @@ public interface ArticleSource {
 
   Article read(Link link);
 
+  String body(Article article);
+
   record Feed(String press, String url) {}
 
   record Link(String press, String url, String author) {}

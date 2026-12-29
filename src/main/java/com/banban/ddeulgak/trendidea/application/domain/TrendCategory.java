@@ -35,7 +35,8 @@ public enum TrendCategory {
       "Food and Drink",
       "음식",
       "1OBSwQKBz0RUIOiIa-3l7bONYLghm5wDT",
-      List.of("편의점 신상 음식", "식품 신제품", "맛집 신메뉴"));
+      List.of("편의점 신상 음식", "식품 신제품", "맛집 신메뉴")),
+  ETC(99, "Etc", "기타", null, List.of());
 
   private final int id;
   private final String categoryName;
@@ -73,11 +74,16 @@ public enum TrendCategory {
   }
 
   public String imageUrl() {
-    return "https://drive.google.com/file/d/" + imageFileId + "/view?usp=drive_link";
+    return imageFileId == null
+        ? null
+        : "https://drive.google.com/file/d/" + imageFileId + "/view?usp=drive_link";
   }
 
   public static List<Integer> ids() {
-    return Arrays.stream(values()).map(category -> category.id).toList();
+    return Arrays.stream(values())
+        .filter(category -> category != ETC)
+        .map(category -> category.id)
+        .toList();
   }
 
   public static Optional<TrendCategory> find(int id) {

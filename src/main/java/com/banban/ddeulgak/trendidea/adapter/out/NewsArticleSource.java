@@ -72,6 +72,12 @@ class NewsArticleSource implements ArticleSource {
         body);
   }
 
+  @Override
+  public String body(Article article) {
+    Document page = Jsoup.parse(pages.load(article.url()), article.url());
+    return body(Press.of(article.press()), page);
+  }
+
   private String body(Press press, Document page) {
     if (press == Press.CHOSUN_BIZ) {
       return chosunBizBody(page);
