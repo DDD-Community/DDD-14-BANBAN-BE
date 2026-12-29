@@ -47,17 +47,13 @@ public interface GenerateCardNews {
       String action_title,
       String target,
       List<Feature> features,
-      int weekends) {
-
-    public CardNewsIdea withPicks(List<Integer> picks) {
-      return withImageAndPicks(image_key, picks);
-    }
+      int weekends,
+      String description,
+      String happening,
+      String pain,
+      String solution) {
 
     public CardNewsIdea withImageKey(String imageKey) {
-      return withImageAndPicks(imageKey, picks);
-    }
-
-    private CardNewsIdea withImageAndPicks(String imageKey, List<Integer> picks) {
       return new CardNewsIdea(
           keyword,
           imageKey,
@@ -74,11 +70,15 @@ public interface GenerateCardNews {
           action_title,
           target,
           features,
-          weekends);
+          weekends,
+          description,
+          happening,
+          pain,
+          solution);
     }
   }
 
-  record Feature(String name, String desc) {}
+  record Feature(String name, String desc, String reason) {}
 
   record Slide(String heading, String body) {}
 }

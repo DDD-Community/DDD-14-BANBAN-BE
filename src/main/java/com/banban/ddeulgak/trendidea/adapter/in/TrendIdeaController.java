@@ -40,6 +40,7 @@ class TrendIdeaController {
         result.cards().stream().map(CardResponse::from).toList());
   }
 
+  @Deprecated
   @GetMapping("/api/v1/trend-ideas/popular-keywords")
   PopularKeywords popularKeywords() {
     return trendIdeas.popularKeywords();

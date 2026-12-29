@@ -34,12 +34,6 @@ public interface TrendIdeas {
     }
   }
 
-  enum IdeaType {
-    MEME_TREND,
-    PRACTICAL_TOOL,
-    MONETIZATION
-  }
-
   record Card(
       int rank,
       String keyword,
@@ -75,5 +69,5 @@ public interface TrendIdeas {
 
   record Interest(LocalDate date, double ratio) {}
 
-  record Citation(String type, String title, String excerpt, String url) {}
+  record Citation(String type, String title, String excerpt, String url, String press) {}
 }
