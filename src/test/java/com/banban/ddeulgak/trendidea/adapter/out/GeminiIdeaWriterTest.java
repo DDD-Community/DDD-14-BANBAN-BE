@@ -18,10 +18,12 @@ import com.banban.ddeulgak.trendidea.application.domain.TrendCategory;
 import com.banban.ddeulgak.trendidea.application.port.out.IdeaWriter.Source;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 class GeminiIdeaWriterTest {
@@ -61,6 +63,21 @@ class GeminiIdeaWriterTest {
         .save(eq("CARD"), any(), any(), contains("painSourceIds has an unknown id"), anyLong());
     verify(calls).save(eq("CARD"), input.capture(), any(), eq(null), anyLong());
     assertThat(input.getValue()).contains("https://example.com/1").doesNotContain("기사 본문");
+  }
+
+  @Test
+  void offersEveryCategory() {
+    answer(CARD.formatted(1));
+
+    writer.write(List.of(new Source(signal(1), "기사 본문")));
+
+    var format = ArgumentCaptor.<Map<String, ?>>captor();
+    verify(gemini).exchange(any(), any(), format.capture(), any());
+    var categories =
+        JsonMapper.builder().build().valueToTree(format.getValue()).findValue("category");
+    assertThat(categories.path("enum").valueStream().map(JsonNode::asString))
+        .containsExactly(
+            Arrays.stream(TrendCategory.values()).map(Enum::name).toArray(String[]::new));
   }
 
   @Test

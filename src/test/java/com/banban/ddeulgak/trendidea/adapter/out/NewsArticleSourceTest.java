@@ -2,6 +2,9 @@ package com.banban.ddeulgak.trendidea.adapter.out;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.banban.ddeulgak.trendidea.application.port.out.ArticleSource.Feed;
 import com.banban.ddeulgak.trendidea.application.port.out.ArticleSource.Link;
@@ -77,6 +80,8 @@ class NewsArticleSourceTest {
   }
 
   private NewsArticleSource source(String page) {
-    return new NewsArticleSource(url -> page, JsonMapper.builder().build());
+    HttpPageLoader pages = mock();
+    when(pages.load(any())).thenReturn(page);
+    return new NewsArticleSource(pages, JsonMapper.builder().build());
   }
 }

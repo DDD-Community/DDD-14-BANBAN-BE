@@ -1,0 +1,77 @@
+{
+  "type": "json_schema",
+  "json_schema": {
+    "name": "cards",
+    "strict": true,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "cards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "keyword": {"type": "string"},
+              "description": {"type": "string"},
+              "hook": {"type": "string"},
+              "idea_name": {"type": "string"},
+              "happening": {"type": "string"},
+              "picks": {"type": "array", "items": {"type": "integer"}},
+              "target": {"type": "string"},
+              "pain": {"type": "string"},
+              "painSourceIds": {"type": "array", "items": {"type": "integer"}},
+              "solution": {"type": "string"},
+              "features": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {"name": {"type": "string"}, "reason": {"type": "string"}},
+                  "required": ["name", "reason"],
+                  "additionalProperties": false
+                }
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "DEV_AI",
+                  "GAME",
+                  "SHOPPING_FASHION",
+                  "SPORTS",
+                  "ENTERTAINMENT",
+                  "FOOD",
+                  "ETC"
+                ]
+              }
+            },
+            "required": [
+              "keyword",
+              "description",
+              "hook",
+              "idea_name",
+              "happening",
+              "picks",
+              "target",
+              "pain",
+              "painSourceIds",
+              "solution",
+              "features",
+              "category"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {"keyword": {"type": "string"}, "reason": {"type": "string"}},
+            "required": ["keyword", "reason"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["cards", "excluded"],
+      "additionalProperties": false
+    }
+  }
+}

@@ -14,7 +14,6 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,28 +29,29 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.retry.RetryPolicy;
+import org.springframework.core.retry.RetryTemplate;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
 class GeminiIdeaWriter implements IdeaWriter {
   private static final Logger log = LoggerFactory.getLogger(GeminiIdeaWriter.class);
-  private static final int MAX_ATTEMPTS = 2;
+  private static final int MAX_RETRIES = 1;
   private static final int SHORTEN_MAX_TOKENS = 2000;
   private static final Pattern JOINED_SENTENCES = Pattern.compile("[.?!][^\\s.?!\\d]");
   private static final Pattern POLITE_ENDING = Pattern.compile("[요죠][.]?$");
-  private static final Map<String, ?> TEXT = Map.of("type", "string");
-  private static final Map<String, ?> NUMBER = Map.of("type", "integer");
 
   private final TrendGeminiClient gemini;
   private final AiCallLog calls;
   private final JsonMapper json;
-  private final Duration retryDelay;
-  private final String screenPrompt = prompt("article-screen");
-  private final String groupPrompt = prompt("article-group");
-  private final String cardPrompt = prompt("idea-card");
-  private final String similarPrompt = prompt("idea-similar");
-  private final String shortenPrompt = prompt("idea-shorten");
+  private final RetryTemplate retry;
+  private final Step screen;
+  private final Step group;
+  private final Step card;
+  private final Step shorten;
+  private final Step similar;
 
   GeminiIdeaWriter(
       TrendGeminiClient gemini,
@@ -61,7 +61,13 @@ class GeminiIdeaWriter implements IdeaWriter {
     this.gemini = gemini;
     this.calls = calls;
     this.json = json;
-    this.retryDelay = retryDelay;
+    this.retry =
+        new RetryTemplate(RetryPolicy.builder().maxRetries(MAX_RETRIES).delay(retryDelay).build());
+    this.screen = step("SCREEN", "article-screen");
+    this.group = step("GROUP", "article-group");
+    this.card = step("CARD", "idea-card");
+    this.shorten = step("SHORTEN", "idea-shorten");
+    this.similar = step("SIMILAR", "idea-similar");
   }
 
   @Override
@@ -74,26 +80,9 @@ class GeminiIdeaWriter implements IdeaWriter {
                 (id, article) ->
                     Map.of("id", id, "title", article.title(), "summary", article.lead())));
     return call(
-        "SCREEN",
-        screenPrompt,
+        screen,
         input,
         input,
-        schema(
-            "picked",
-            object(
-                "picked",
-                array(
-                    object(
-                        "id",
-                        NUMBER,
-                        "type",
-                        options(List.of("불편", "요청", "숨은 니즈")),
-                        "who",
-                        TEXT,
-                        "what",
-                        TEXT,
-                        "evidence",
-                        TEXT)))),
         null,
         Picked.class,
         picked -> {
@@ -126,11 +115,9 @@ class GeminiIdeaWriter implements IdeaWriter {
                         "what",
                         signal.what())));
     return call(
-        "GROUP",
-        groupPrompt,
+        group,
         input,
         input,
-        schema("groups", object("groups", array(object("ids", array(NUMBER), "issue", TEXT)))),
         null,
         Groups.class,
         groups -> {
@@ -158,42 +145,9 @@ class GeminiIdeaWriter implements IdeaWriter {
   @Override
   public Optional<IdeaDraft> write(List<Source> sources) {
     return call(
-        "CARD",
-        cardPrompt,
+        card,
         cardInput(sources, Source::body),
         cardInput(sources, source -> source.signal().article().url()),
-        schema(
-            "cards",
-            object(
-                "cards",
-                array(
-                    object(
-                        "keyword",
-                        TEXT,
-                        "description",
-                        TEXT,
-                        "hook",
-                        TEXT,
-                        "idea_name",
-                        TEXT,
-                        "happening",
-                        TEXT,
-                        "picks",
-                        array(NUMBER),
-                        "target",
-                        TEXT,
-                        "pain",
-                        TEXT,
-                        "painSourceIds",
-                        array(NUMBER),
-                        "solution",
-                        TEXT,
-                        "features",
-                        array(object("name", TEXT, "reason", TEXT)),
-                        "category",
-                        options(Arrays.stream(TrendCategory.values()).map(Enum::name).toList()))),
-                "excluded",
-                array(object("keyword", TEXT, "reason", TEXT)))),
         null,
         Cards.class,
         cards -> {
@@ -207,11 +161,9 @@ class GeminiIdeaWriter implements IdeaWriter {
     List<LongField> longFields = draft.longFields();
     var input = Map.of("card", draft, "fields", longFields);
     return call(
-        "SHORTEN",
-        shortenPrompt,
+        shorten,
         input,
         input,
-        schema("fields", object("fields", array(object("field", TEXT, "texts", array(TEXT))))),
         SHORTEN_MAX_TOKENS,
         ShortFields.class,
         fields -> {
@@ -249,11 +201,9 @@ class GeminiIdeaWriter implements IdeaWriter {
                   return idea;
                 }));
     return call(
-        "SIMILAR",
-        similarPrompt,
+        similar,
         input,
         input,
-        schema("groups", object("groups", array(object("ids", array(NUMBER), "reason", TEXT)))),
         null,
         SimilarGroups.class,
         groups -> {
@@ -342,19 +292,19 @@ class GeminiIdeaWriter implements IdeaWriter {
   }
 
   private <T, R> R call(
-      String step,
-      String prompt,
+      Step step,
       Map<String, ?> input,
       Map<String, ?> loggedInput,
-      Map<String, ?> format,
       Integer maxTokens,
       Class<T> type,
       Function<T, R> convert) {
-    for (int attempt = 1; ; attempt++) {
+    return retry.invoke(() -> {
       long startedAt = System.nanoTime();
       Completion completion = null;
       try {
-        completion = gemini.exchange(prompt, json.writeValueAsString(input), format, maxTokens);
+        completion =
+            gemini.exchange(
+                step.prompt(), json.writeValueAsString(input), step.format(), maxTokens);
         R result = convert.apply(json.readValue(completion.content(), type));
         save(step, loggedInput, completion, null, startedAt);
         return result;
@@ -363,27 +313,15 @@ class GeminiIdeaWriter implements IdeaWriter {
           completion = unusable.completion();
         }
         save(step, loggedInput, completion, exception.getMessage(), startedAt);
-        if (attempt == MAX_ATTEMPTS) {
-          throw exception;
-        }
+        throw exception;
       }
-      pause();
-    }
+    });
   }
 
   private void save(
-      String step, Map<String, ?> input, Completion completion, String error, long startedAt) {
+      Step step, Map<String, ?> input, Completion completion, String error, long startedAt) {
     long latencyMs = Duration.ofNanos(System.nanoTime() - startedAt).toMillis();
-    calls.save(step, json.writeValueAsString(input), completion, error, latencyMs);
-  }
-
-  private void pause() {
-    try {
-      Thread.sleep(retryDelay);
-    } catch (InterruptedException exception) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException("AI call interrupted", exception);
-    }
+    calls.save(step.name(), json.writeValueAsString(input), completion, error, latencyMs);
   }
 
   private static <T> List<Map<String, ?>> numbered(
@@ -405,46 +343,22 @@ class GeminiIdeaWriter implements IdeaWriter {
     }
   }
 
-  private static String prompt(String name) {
+  private Step step(String name, String file) {
+    return new Step(
+        name,
+        resource(file + ".txt"),
+        json.readValue(resource(file + ".json"), new TypeReference<>() {}));
+  }
+
+  private static String resource(String file) {
     try {
-      return new ClassPathResource("prompts/" + name + ".txt")
-          .getContentAsString(StandardCharsets.UTF_8);
+      return new ClassPathResource("prompts/" + file).getContentAsString(StandardCharsets.UTF_8);
     } catch (IOException exception) {
       throw new UncheckedIOException(exception);
     }
   }
 
-  private static Map<String, ?> schema(String name, Map<String, ?> schema) {
-    return Map.of(
-        "type",
-        "json_schema",
-        "json_schema",
-        Map.of("name", name, "strict", true, "schema", schema));
-  }
-
-  private static Map<String, ?> object(Object... fields) {
-    Map<String, Object> properties = new LinkedHashMap<>();
-    for (int index = 0; index < fields.length; index += 2) {
-      properties.put((String) fields[index], fields[index + 1]);
-    }
-    return Map.of(
-        "type",
-        "object",
-        "properties",
-        properties,
-        "required",
-        List.copyOf(properties.keySet()),
-        "additionalProperties",
-        false);
-  }
-
-  private static Map<String, ?> array(Map<String, ?> items) {
-    return Map.of("type", "array", "items", items);
-  }
-
-  private static Map<String, ?> options(List<String> values) {
-    return Map.of("type", "string", "enum", values);
-  }
+  private record Step(String name, String prompt, Map<String, ?> format) {}
 
   private record Picked(List<Pick> picked) {}
 

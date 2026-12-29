@@ -24,10 +24,10 @@ class NewsArticleSource implements ArticleSource {
   private static final String TITLE_SUFFIX = " \\| 텐아시아$";
   private static final String CHOSUN_BIZ_CONTENT = "Fusion.globalContent=";
 
-  private final PageLoader pages;
+  private final HttpPageLoader pages;
   private final JsonMapper json;
 
-  NewsArticleSource(PageLoader pages, JsonMapper json) {
+  NewsArticleSource(HttpPageLoader pages, JsonMapper json) {
     this.pages = pages;
     this.json = json;
   }

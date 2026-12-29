@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 @Component
-class HttpPageLoader implements PageLoader {
+class HttpPageLoader {
   private static final String USER_AGENT = "DdeulgakBot/1.0";
 
   private final RestClient client;
@@ -30,8 +30,7 @@ class HttpPageLoader implements PageLoader {
             .build();
   }
 
-  @Override
-  public String load(String url) {
+  String load(String url) {
     byte[] page =
         TrendHttp.request(
             "Article page", () -> client.get().uri(URI.create(url)).retrieve().body(byte[].class));

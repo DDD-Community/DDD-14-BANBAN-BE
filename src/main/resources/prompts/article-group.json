@@ -1,0 +1,26 @@
+{
+  "type": "json_schema",
+  "json_schema": {
+    "name": "groups",
+    "strict": true,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ids": {"type": "array", "items": {"type": "integer"}},
+              "issue": {"type": "string"}
+            },
+            "required": ["ids", "issue"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["groups"],
+      "additionalProperties": false
+    }
+  }
+}
