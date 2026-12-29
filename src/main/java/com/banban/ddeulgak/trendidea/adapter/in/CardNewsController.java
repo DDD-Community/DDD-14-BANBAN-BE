@@ -29,7 +29,7 @@ class CardNewsController {
   @GetMapping("/api/v1/trend-ideas/card-news")
   @Operation(
       summary = "카드뉴스 목록 조회",
-      description = "선택한 카테고리의 최신 저장 카드 요약을 순위순으로 최대 3개 반환합니다. 저장 결과가 없으면 빈 목록을 반환합니다.")
+      description = "선택한 카테고리의 최신 저장 카드 요약을 순위순으로 반환합니다. 저장 결과가 없으면 빈 목록을 반환합니다.")
   Listing list(
       @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
       @Parameter(description = "카테고리 ID", example = "18") @RequestParam("categoryId")

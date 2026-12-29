@@ -46,6 +46,10 @@ trend-ideas:
 idea-pipeline:
   enabled: ${IDEA_PIPELINE_ENABLED:false}
   article-cron: "${IDEA_PIPELINE_ARTICLE_CRON:0 0 */3 * * *}"
+  idea-cron: "${IDEA_PIPELINE_IDEA_CRON:0 0 20-23 * * SUN}"
+  days: ${IDEA_PIPELINE_DAYS:7}
+  initial-start-date: ${IDEA_PIPELINE_INITIAL_START_DATE:}
+  initial-days: ${IDEA_PIPELINE_INITIAL_DAYS:4}
   user-agent: ${IDEA_PIPELINE_USER_AGENT:DdeulgakBot/1.0}
   retry-delay: 3s
   usd-per-million-input-tokens: 0.3

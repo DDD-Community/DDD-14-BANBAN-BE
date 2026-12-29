@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.banban.ddeulgak.trendidea.adapter.out.TrendGeminiClient.Completion;
+import com.banban.ddeulgak.trendidea.adapter.out.TrendGeminiClient.UnusableCompletionException;
 import com.banban.ddeulgak.trendidea.application.domain.Article;
 import com.banban.ddeulgak.trendidea.application.domain.ArticleSignal;
 import com.banban.ddeulgak.trendidea.application.domain.TrendCategory;
@@ -60,6 +61,18 @@ class GeminiIdeaWriterTest {
         .save(eq("CARD"), any(), any(), contains("painSourceIds has an unknown id"), anyLong());
     verify(calls).save(eq("CARD"), input.capture(), any(), eq(null), anyLong());
     assertThat(input.getValue()).contains("https://example.com/1").doesNotContain("기사 본문");
+  }
+
+  @Test
+  void recordsResponseAndCostOfTruncatedAnswer() {
+    var truncated = completion("잘린 답");
+    when(gemini.exchange(any(), any(), any(), any()))
+        .thenThrow(new UnusableCompletionException(truncated, "finish_reason=length"))
+        .thenReturn(completion(CARD.formatted(1)));
+
+    writer.write(List.of(new Source(signal(1), "기사 본문")));
+
+    verify(calls).save(eq("CARD"), any(), eq(truncated), eq("finish_reason=length"), anyLong());
   }
 
   @Test

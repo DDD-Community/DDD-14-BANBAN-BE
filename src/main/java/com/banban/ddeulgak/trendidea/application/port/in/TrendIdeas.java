@@ -75,5 +75,9 @@ public interface TrendIdeas {
 
   record Interest(LocalDate date, double ratio) {}
 
-  record Citation(String type, String title, String excerpt, String url) {}
+  record Citation(String type, String title, String excerpt, String url, String press) {
+    public Citation(String type, String title, String excerpt, String url) {
+      this(type, title, excerpt, url, null);
+    }
+  }
 }

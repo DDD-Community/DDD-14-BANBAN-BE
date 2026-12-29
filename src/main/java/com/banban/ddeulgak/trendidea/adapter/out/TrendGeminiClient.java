@@ -36,6 +36,19 @@ class TrendGeminiClient {
   record Completion(
       String content, String response, String model, int promptTokens, int outputTokens) {}
 
+  static class UnusableCompletionException extends IllegalStateException {
+    private final transient Completion completion;
+
+    UnusableCompletionException(Completion completion, String message) {
+      super(message);
+      this.completion = completion;
+    }
+
+    Completion completion() {
+      return completion;
+    }
+  }
+
   String complete(String prompt, String input, Map<String, ?> responseFormat) {
     return exchange(prompt, input, responseFormat).content();
   }
@@ -99,9 +112,15 @@ class TrendGeminiClient {
     }
     JsonNode choice = payload.path("choices").path(0);
     String content = choice.path("message").path("content").asText("");
+    int promptTokens = payload.path("usage").path("prompt_tokens").asInt(0);
+    int totalTokens = payload.path("usage").path("total_tokens").asInt(promptTokens);
+    var completion =
+        new Completion(
+            content, payload.toString(), model, promptTokens, totalTokens - promptTokens);
     JsonNode refusal = choice.path("message").path("refusal");
     if (refusal.isString()) {
-      throw new IllegalStateException(
+      throw new UnusableCompletionException(
+          completion,
           "Gemini refused to generate the completion ("
               + request
               + ", reason="
@@ -110,7 +129,8 @@ class TrendGeminiClient {
     }
     String reason = choice.path("finish_reason").asText("missing");
     if (!"stop".equals(reason) || content.isBlank()) {
-      throw new IllegalStateException(
+      throw new UnusableCompletionException(
+          completion,
           "Gemini returned an incomplete completion ("
               + request
               + ", finish_reason="
@@ -121,10 +141,7 @@ class TrendGeminiClient {
               + completionUsage(payload)
               + ")");
     }
-    int promptTokens = payload.path("usage").path("prompt_tokens").asInt(0);
-    int totalTokens = payload.path("usage").path("total_tokens").asInt(promptTokens);
-    return new Completion(
-        content, payload.toString(), model, promptTokens, totalTokens - promptTokens);
+    return completion;
   }
 
   private String completionUsage(JsonNode payload) {

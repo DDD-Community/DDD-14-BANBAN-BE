@@ -1,10 +1,12 @@
 package com.banban.ddeulgak.trendidea.adapter.out;
 
 import com.banban.ddeulgak.trendidea.adapter.out.TrendGeminiClient.Completion;
+import com.banban.ddeulgak.trendidea.adapter.out.TrendGeminiClient.UnusableCompletionException;
 import com.banban.ddeulgak.trendidea.application.domain.Article;
 import com.banban.ddeulgak.trendidea.application.domain.ArticleSignal;
 import com.banban.ddeulgak.trendidea.application.domain.IdeaDraft;
 import com.banban.ddeulgak.trendidea.application.domain.IdeaDraft.LongField;
+import com.banban.ddeulgak.trendidea.application.domain.RecentIdeaCard;
 import com.banban.ddeulgak.trendidea.application.domain.TrendCategory;
 import com.banban.ddeulgak.trendidea.application.port.out.IdeaWriter;
 import java.io.IOException;
@@ -48,6 +50,7 @@ class GeminiIdeaWriter implements IdeaWriter {
   private final String screenPrompt = prompt("article-screen");
   private final String groupPrompt = prompt("article-group");
   private final String cardPrompt = prompt("idea-card");
+  private final String similarPrompt = prompt("idea-similar");
   private final String shortenPrompt = prompt("idea-shorten");
 
   GeminiIdeaWriter(
@@ -226,6 +229,45 @@ class GeminiIdeaWriter implements IdeaWriter {
         });
   }
 
+  @Override
+  public List<List<Integer>> findSimilar(List<RecentIdeaCard> cards) {
+    if (cards.size() < 2) {
+      return List.of();
+    }
+    var input =
+        Map.of(
+            "ideas",
+            numbered(
+                cards,
+                (id, card) -> {
+                  Map<String, Object> idea = new LinkedHashMap<>();
+                  idea.put("id", id);
+                  idea.put("keyword", card.keyword());
+                  idea.put("idea_name", card.ideaName());
+                  idea.put("pain", card.pain());
+                  idea.put("solution", card.solution());
+                  return idea;
+                }));
+    return call(
+        "SIMILAR",
+        similarPrompt,
+        input,
+        input,
+        schema("groups", object("groups", array(object("ids", array(NUMBER), "reason", TEXT)))),
+        null,
+        SimilarGroups.class,
+        groups -> {
+          List<Integer> ids =
+              groups.groups().stream().flatMap(group -> group.ids().stream()).toList();
+          requireIds("groups", ids, cards.size());
+          require(Set.copyOf(ids).size() == ids.size(), "groups has duplicate ids");
+          return groups.groups().stream()
+              .map(group -> group.ids().stream().map(id -> id - 1).toList())
+              .filter(group -> group.size() > 1)
+              .toList();
+        });
+  }
+
   private static boolean fits(LongField field, String text) {
     if (text.isBlank()
         || text.codePointCount(0, text.length()) > field.max()
@@ -317,6 +359,9 @@ class GeminiIdeaWriter implements IdeaWriter {
         save(step, loggedInput, completion, null, startedAt);
         return result;
       } catch (RuntimeException exception) {
+        if (exception instanceof UnusableCompletionException unusable) {
+          completion = unusable.completion();
+        }
         save(step, loggedInput, completion, exception.getMessage(), startedAt);
         if (attempt == MAX_ATTEMPTS) {
           throw exception;
@@ -408,6 +453,10 @@ class GeminiIdeaWriter implements IdeaWriter {
   private record Groups(List<Group> groups) {}
 
   private record Group(List<Integer> ids, String issue) {}
+
+  private record SimilarGroups(List<SimilarGroup> groups) {}
+
+  private record SimilarGroup(List<Integer> ids, String reason) {}
 
   private record Cards(List<Card> cards, List<Excluded> excluded) {}
 

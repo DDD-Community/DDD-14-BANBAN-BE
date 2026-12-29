@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -40,8 +41,11 @@ class IdeaGenerationService {
     this.writer = writer;
   }
 
-  List<IdeaCandidate> generate(Instant from, Instant to) {
-    List<Article> published = articles.published(from, to);
+  List<IdeaCandidate> generate(Instant from, Instant to, Set<String> usedUrls) {
+    List<Article> published =
+        articles.published(from, to).stream()
+            .filter(article -> !usedUrls.contains(article.url()))
+            .toList();
     List<ArticleSignal> signals =
         runAll("screen", batches(published), writer::screen).stream()
             .flatMap(Collection::stream)
@@ -75,7 +79,13 @@ class IdeaGenerationService {
     if (draft.longFields().isEmpty()) {
       return Optional.of(draft);
     }
-    IdeaDraft shortened = writer.shorten(draft);
+    IdeaDraft shortened;
+    try {
+      shortened = writer.shorten(draft);
+    } catch (RuntimeException exception) {
+      log.warn("Idea dropped: {} ({})", draft.ideaName(), exception.getMessage());
+      return Optional.empty();
+    }
     if (shortened.longFields().isEmpty()) {
       return Optional.of(shortened);
     }

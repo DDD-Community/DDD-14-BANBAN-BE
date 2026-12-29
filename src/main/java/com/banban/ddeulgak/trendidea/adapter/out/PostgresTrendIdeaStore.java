@@ -153,7 +153,8 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
             """
             SELECT payload FROM trend_idea_snapshot
             WHERE category_id = ? AND idea_type IN (?, 'LEGACY')
-            ORDER BY (idea_type = 'LEGACY'), run_date DESC LIMIT 1
+              AND run_date <= (now() AT TIME ZONE 'Asia/Seoul')::date
+            ORDER BY run_date DESC, (idea_type = 'LEGACY') LIMIT 1
             """,
             (result, row) -> json.readValue(result.getString("payload"), Response.class),
             categoryId,
@@ -169,6 +170,7 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
             """
             SELECT payload FROM trend_idea_snapshot
             WHERE category_id = ? AND run_date = ? AND idea_type IN (?, 'LEGACY')
+              AND run_date <= (now() AT TIME ZONE 'Asia/Seoul')::date
             ORDER BY (idea_type = 'LEGACY') LIMIT 1
             """,
             (result, row) -> json.readValue(result.getString("payload"), Response.class),

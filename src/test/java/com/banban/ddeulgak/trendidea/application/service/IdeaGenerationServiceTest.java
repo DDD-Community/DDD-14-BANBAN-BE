@@ -19,6 +19,7 @@ import com.banban.ddeulgak.trendidea.application.port.out.IdeaWriter.Source;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,7 @@ class IdeaGenerationServiceTest {
     when(writer.group(any())).thenAnswer(call -> List.of(call.<List<ArticleSignal>>getArgument(0)));
     when(writer.write(any())).thenReturn(Optional.of(draft("짧은 질문?")));
 
-    var candidates = service.generate(Instant.EPOCH, Instant.MAX);
+    var candidates = service.generate(Instant.EPOCH, Instant.MAX, Set.of());
 
     assertThat(candidates)
         .singleElement()
@@ -68,9 +69,19 @@ class IdeaGenerationServiceTest {
     when(writer.shorten(fixable)).thenReturn(draft("짧은 질문?"));
     when(writer.shorten(stubborn)).thenReturn(stubborn);
 
-    assertThat(service.generate(Instant.EPOCH, Instant.MAX))
+    assertThat(service.generate(Instant.EPOCH, Instant.MAX, Set.of()))
         .extracting(candidate -> candidate.draft().hook())
         .containsExactly("짧은 질문?");
+  }
+
+  @Test
+  void dropsOnlyTheCardWhenShorteningFails() {
+    publish(1);
+    when(writer.group(any())).thenAnswer(call -> List.of(call.<List<ArticleSignal>>getArgument(0)));
+    when(writer.write(any())).thenReturn(Optional.of(draft("고칠 수 있는 아주아주아주 긴 질문인가요?")));
+    when(writer.shorten(any())).thenThrow(new IllegalStateException("finish_reason=length"));
+
+    assertThat(service.generate(Instant.EPOCH, Instant.MAX, Set.of())).isEmpty();
   }
 
   @Test
@@ -81,7 +92,7 @@ class IdeaGenerationServiceTest {
             call -> call.<List<ArticleSignal>>getArgument(0).stream().map(List::of).toList());
     when(writer.write(any())).thenThrow(new IllegalStateException("Gemini HTTP 429"));
 
-    assertThatThrownBy(() -> service.generate(Instant.EPOCH, Instant.MAX))
+    assertThatThrownBy(() -> service.generate(Instant.EPOCH, Instant.MAX, Set.of()))
         .hasMessage("Idea card failed for 20 of 20");
   }
 
