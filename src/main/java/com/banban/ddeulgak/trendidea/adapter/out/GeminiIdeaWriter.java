@@ -8,13 +8,10 @@ import com.banban.ddeulgak.trendidea.application.domain.RecentIdeaCard;
 import com.banban.ddeulgak.trendidea.application.domain.TrendCategory;
 import com.banban.ddeulgak.trendidea.application.port.out.IdeaWriter;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.regex.Pattern;
@@ -62,15 +59,8 @@ class GeminiIdeaWriter implements IdeaWriter {
               return new SignalInput(
                   index + 1, signal.article().title(), signal.who(), signal.what());
             });
-    Set<Integer> remaining = new TreeSet<>(numbered(signals.size(), index -> index + 1));
-    List<List<Integer>> groups = new ArrayList<>();
-    for (Group group : ask("article-group", Map.of("articles", input), Grouping.class).groups()) {
-      groups.add(group.ids().stream().filter(remaining::remove).toList());
-    }
-    remaining.forEach(id -> groups.add(List.of(id)));
-    return groups.stream()
-        .filter(ids -> !ids.isEmpty())
-        .map(ids -> ids.stream().map(id -> signals.get(id - 1)).toList())
+    return ask("article-group", Map.of("articles", input), Grouping.class).groups().stream()
+        .map(group -> group.ids().stream().map(id -> signals.get(id - 1)).toList())
         .toList();
   }
 

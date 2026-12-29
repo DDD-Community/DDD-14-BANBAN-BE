@@ -52,8 +52,8 @@ class GeminiIdeaWriterTest {
   }
 
   @Test
-  void keepsEverySignalExactlyOnceWhenGroupingAnswerIsIncomplete() {
-    answer("{\"groups\":[{\"ids\":[1,3],\"issue\":\"\"},{\"ids\":[3,9],\"issue\":\"\"}]}");
+  void groupsSignalsByAnsweredIds() {
+    answer("{\"groups\":[{\"ids\":[1,3],\"issue\":\"\"},{\"ids\":[2],\"issue\":\"\"}]}");
     var first = signal(1);
     var second = signal(2);
     var third = signal(3);
