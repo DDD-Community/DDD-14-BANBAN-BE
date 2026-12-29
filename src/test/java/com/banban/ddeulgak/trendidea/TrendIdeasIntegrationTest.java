@@ -133,7 +133,9 @@ class TrendIdeasIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.paths['" + CARD_NEWS + "'].get.description").isNotEmpty())
         .andExpect(jsonPath("$.paths['" + CARD_NEWS + "/detail'].get.description").isNotEmpty())
-        .andExpect(jsonPath("$.paths['" + CARD_NEWS + "'].post").doesNotExist());
+        .andExpect(jsonPath("$.paths['" + CARD_NEWS + "'].post").doesNotExist())
+        .andExpect(
+            jsonPath("$.paths['" + IDEAS + "/popular-keywords'].get.deprecated").value(true));
   }
 
   private String rank(int rank) {
