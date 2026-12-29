@@ -44,3 +44,7 @@ idea-pipeline:
   idea-cron: "0 0 20-23 * * *"
   usd-per-million-input-tokens: 0.3
   usd-per-million-output-tokens: 2.5
+
+fcm:
+  enabled: ${FCM_ENABLED:false}
+  credentials-path: ${FCM_CREDENTIALS_PATH:}

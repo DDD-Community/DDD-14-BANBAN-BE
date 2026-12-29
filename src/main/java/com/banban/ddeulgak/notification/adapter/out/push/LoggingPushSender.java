@@ -5,10 +5,12 @@ import com.banban.ddeulgak.notification.application.port.out.PushResult;
 import com.banban.ddeulgak.notification.application.port.out.PushSender;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
+@ConditionalOnProperty(name = "fcm.enabled", havingValue = "false", matchIfMissing = true)
 class LoggingPushSender implements PushSender {
 
   @Override
