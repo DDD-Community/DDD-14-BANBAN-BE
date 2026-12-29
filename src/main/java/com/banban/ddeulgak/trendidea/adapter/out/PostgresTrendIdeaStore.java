@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 @Repository
@@ -44,6 +45,28 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
         response.date(),
         response.ideaType(),
         json.writeValueAsString(response));
+  }
+
+  @Override
+  @Transactional
+  public void saveAll(List<Response> responses) {
+    for (Response response : responses) {
+      claim(response.date());
+      save(response);
+    }
+  }
+
+  @Override
+  public List<Response> between(LocalDate from, LocalDate to) {
+    return jdbc.query(
+        """
+        SELECT payload FROM trend_idea_snapshot
+        WHERE run_date >= ? AND run_date < ?
+        ORDER BY run_date DESC, category_id, idea_type
+        """,
+        (result, row) -> json.readValue(result.getString("payload"), Response.class),
+        from,
+        to);
   }
 
   @Override

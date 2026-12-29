@@ -14,10 +14,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.function.Function;
+import java.util.stream.Gatherers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -47,7 +45,11 @@ class IdeaGenerationService {
             .filter(article -> !usedUrls.contains(article.url()))
             .toList();
     List<ArticleSignal> signals =
-        runAll("screen", batches(published), writer::screen).stream()
+        runAll(
+                "screen",
+                published.stream().gather(Gatherers.windowFixed(SCREEN_SIZE)).toList(),
+                writer::screen)
+            .stream()
             .flatMap(Collection::stream)
             .toList();
     List<List<ArticleSignal>> groups = signals.isEmpty() ? List.of() : writer.group(signals);
@@ -79,51 +81,30 @@ class IdeaGenerationService {
     if (draft.longFields().isEmpty()) {
       return Optional.of(draft);
     }
-    IdeaDraft shortened;
-    try {
-      shortened = writer.shorten(draft);
-    } catch (RuntimeException exception) {
-      log.warn("Idea dropped: {} ({})", draft.ideaName(), exception.getMessage());
-      return Optional.empty();
-    }
-    if (shortened.longFields().isEmpty()) {
-      return Optional.of(shortened);
-    }
-    log.warn("Idea dropped for length: {} {}", draft.ideaName(), shortened.longFields());
-    return Optional.empty();
-  }
-
-  private static List<List<Article>> batches(List<Article> articles) {
-    List<List<Article>> batches = new ArrayList<>();
-    for (int start = 0; start < articles.size(); start += SCREEN_SIZE) {
-      batches.add(articles.subList(start, Math.min(start + SCREEN_SIZE, articles.size())));
-    }
-    return batches;
+    return attempt("shorten", draft, writer::shorten)
+        .filter(shortened -> shortened.longFields().isEmpty());
   }
 
   private <T, R> List<R> runAll(String step, List<T> inputs, Function<T, R> task) {
-    List<R> results = new ArrayList<>();
-    int failures = 0;
-    try (var executor = Executors.newFixedThreadPool(CONCURRENCY)) {
-      List<Future<R>> futures =
-          inputs.stream().map(input -> executor.submit(() -> task.apply(input))).toList();
-      for (Future<R> future : futures) {
-        try {
-          results.add(future.get());
-        } catch (ExecutionException exception) {
-          failures++;
-          log.warn("Idea {} failed ({})", step, exception.getCause().getMessage());
-        } catch (InterruptedException exception) {
-          executor.shutdownNow();
-          Thread.currentThread().interrupt();
-          throw new IllegalStateException("Idea " + step + " interrupted", exception);
-        }
-      }
-    }
+    List<R> results =
+        inputs.stream()
+            .gather(Gatherers.mapConcurrent(CONCURRENCY, input -> attempt(step, input, task)))
+            .flatMap(Optional::stream)
+            .toList();
+    int failures = inputs.size() - results.size();
     if (failures * 100 > inputs.size() * MAX_FAILURE_PERCENT) {
       throw new IllegalStateException(
           "Idea " + step + " failed for " + failures + " of " + inputs.size());
     }
     return results;
+  }
+
+  private <T, R> Optional<R> attempt(String step, T input, Function<T, R> task) {
+    try {
+      return Optional.of(task.apply(input));
+    } catch (RuntimeException exception) {
+      log.warn("Idea {} failed ({})", step, exception.getMessage());
+      return Optional.empty();
+    }
   }
 }

@@ -13,13 +13,14 @@ import com.banban.ddeulgak.trendidea.application.port.in.PrepareIdeas;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Card;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Citation;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Response;
-import com.banban.ddeulgak.trendidea.application.port.out.IdeaCalendar;
 import com.banban.ddeulgak.trendidea.application.port.out.IdeaWriter;
+import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaStore;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,19 +33,24 @@ class IdeaPreparationService implements PrepareIdeas {
 
   private final IdeaGenerationService generation;
   private final IdeaWriter writer;
-  private final IdeaCalendar calendar;
+  private final TrendIdeaStore store;
 
   IdeaPreparationService(
-      IdeaGenerationService generation, IdeaWriter writer, IdeaCalendar calendar) {
+      IdeaGenerationService generation, IdeaWriter writer, TrendIdeaStore store) {
     this.generation = generation;
     this.writer = writer;
-    this.calendar = calendar;
+    this.store = store;
   }
 
   @Override
   public void prepare(LocalDate startDate, int days) {
     LocalDate endDate = startDate.plusDays(days);
-    var prepared = calendar.preparedDates(startDate, endDate);
+    List<Response> published = store.between(startDate.minusDays(2 * PERIOD_DAYS), endDate);
+    Set<LocalDate> prepared =
+        published.stream()
+            .filter(response -> "LEGACY".equals(response.ideaType()))
+            .map(Response::date)
+            .collect(Collectors.toSet());
     List<LocalDate> dates =
         startDate.datesUntil(endDate).filter(date -> !prepared.contains(date)).toList();
     if (dates.isEmpty()) {
@@ -52,14 +58,16 @@ class IdeaPreparationService implements PrepareIdeas {
     }
     Instant now = Instant.now();
     List<IdeaCandidate> candidates =
-        generation.generate(
-            now.minus(Duration.ofDays(PERIOD_DAYS)),
-            now,
-            calendar.sourceUrls(startDate.minusDays(2 * PERIOD_DAYS), endDate));
+        generation.generate(now.minus(Duration.ofDays(PERIOD_DAYS)), now, sourceUrls(published));
     if (candidates.isEmpty()) {
       throw new IllegalStateException("No idea cards were generated");
     }
-    List<RecentIdeaCard> recent = calendar.cards(startDate.minusDays(PERIOD_DAYS), endDate);
+    List<RecentIdeaCard> recent =
+        published.stream()
+            .filter(response -> !response.date().isBefore(startDate.minusDays(PERIOD_DAYS)))
+            .flatMap(response -> response.cards().stream())
+            .map(IdeaPreparationService::recentCard)
+            .toList();
     List<IdeaCandidate> selected =
         IdeaPlan.select(
             candidates,
@@ -71,7 +79,7 @@ class IdeaPreparationService implements PrepareIdeas {
     for (int day = 0; day < dates.size(); day++) {
       responses.addAll(responses(dates.get(day), plan.get(day)));
     }
-    calendar.save(responses);
+    store.saveAll(responses);
     log.info(
         "Ideas prepared from {} for {} days: cards {}, selected {}, daily {}",
         startDate,
@@ -79,6 +87,23 @@ class IdeaPreparationService implements PrepareIdeas {
         candidates.size(),
         selected.size(),
         plan.stream().map(List::size).toList());
+  }
+
+  private static Set<String> sourceUrls(List<Response> published) {
+    return published.stream()
+        .flatMap(response -> response.cards().stream())
+        .flatMap(card -> card.sources().stream())
+        .map(Citation::url)
+        .collect(Collectors.toSet());
+  }
+
+  private static RecentIdeaCard recentCard(Card card) {
+    var idea = card.cardNews() == null ? null : card.cardNews().idea();
+    return new RecentIdeaCard(
+        card.keyword(),
+        idea == null ? card.idea() : idea.idea_name(),
+        card.painPoints(),
+        card.idea());
   }
 
   private static List<RecentIdeaCard> cards(
@@ -142,18 +167,28 @@ class IdeaPreparationService implements PrepareIdeas {
             new Slide("무슨 일이야?", draft.happening()),
             new Slide("그래서 뭐가 불편한데?", draft.pain()),
             new Slide(draft.ideaName(), draft.solution())),
-        CardNewsIdea.fromArticle(
+        new CardNewsIdea(
             draft.keyword(),
-            draft.description(),
+            null,
             draft.hook(),
+            null,
+            null,
             draft.ideaName(),
-            draft.happening(),
+            null,
+            null,
+            null,
+            null,
+            null,
             draft.picks(),
+            null,
             draft.target(),
-            draft.pain(),
-            draft.solution(),
             draft.features().stream()
                 .map(feature -> new Feature(feature.name(), null, feature.reason()))
-                .toList()));
+                .toList(),
+            0,
+            draft.description(),
+            draft.happening(),
+            draft.pain(),
+            draft.solution()));
   }
 }

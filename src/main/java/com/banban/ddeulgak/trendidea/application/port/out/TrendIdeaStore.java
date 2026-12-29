@@ -12,6 +12,10 @@ public interface TrendIdeaStore {
 
   void save(Response response);
 
+  void saveAll(List<Response> responses);
+
+  List<Response> between(LocalDate from, LocalDate to);
+
   void savePopularKeywords(PopularKeywords keywords);
 
   Optional<PopularKeywords> latestPopularKeywords();

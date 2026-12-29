@@ -1,10 +1,9 @@
 package com.banban.ddeulgak.trendidea.adapter.out;
 
 import java.time.Duration;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -16,59 +15,37 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
-@EnableConfigurationProperties(GeminiProperties.class)
 class TrendGeminiClient {
   private final RestClient client;
   private final JsonMapper json;
   private final String apiKey;
   private final String model;
 
-  TrendGeminiClient(JsonMapper json, GeminiProperties properties) {
+  TrendGeminiClient(
+      JsonMapper json,
+      @Value("${trend-ideas.gemini-base-url}") String baseUrl,
+      @Value("${trend-ideas.gemini-key}") String apiKey,
+      @Value("${trend-ideas.gemini-model}") String model) {
     this.json = json;
-    this.client = TrendHttp.client(properties.baseUrl(), Duration.ofMinutes(10));
-    this.apiKey = properties.apiKey();
-    this.model = properties.model();
-  }
-
-  record Completion(
-      String content, String response, String model, int promptTokens, int outputTokens) {}
-
-  static class UnusableCompletionException extends IllegalStateException {
-    private final transient Completion completion;
-
-    UnusableCompletionException(Completion completion, String message) {
-      super(message);
-      this.completion = completion;
-    }
-
-    Completion completion() {
-      return completion;
-    }
+    this.client = TrendHttp.client(baseUrl, Duration.ofMinutes(10));
+    this.apiKey = apiKey;
+    this.model = model;
   }
 
   String complete(String prompt, String input, Map<String, ?> responseFormat) {
-    return exchange(prompt, input, responseFormat).content();
-  }
-
-  Completion exchange(String prompt, String input, Map<String, ?> responseFormat) {
-    return exchange(prompt, input, responseFormat, null);
-  }
-
-  Completion exchange(
-      String prompt, String input, Map<String, ?> responseFormat, Integer maxTokens) {
     if (apiKey.isBlank()) {
       throw new IllegalStateException("Gemini API key is missing (GEMINI_API_KEY)");
     }
-    Map<String, Object> body = new HashMap<>();
-    body.put("model", model);
-    body.put("response_format", responseFormat);
-    body.put(
-        "messages",
-        List.of(
-            Map.of("role", "system", "content", prompt), Map.of("role", "user", "content", input)));
-    if (maxTokens != null) {
-      body.put("max_tokens", maxTokens);
-    }
+    var body =
+        Map.of(
+            "model",
+            model,
+            "response_format",
+            responseFormat,
+            "messages",
+            List.of(
+                Map.of("role", "system", "content", prompt),
+                Map.of("role", "user", "content", input)));
     ResponseEntity<byte[]> response =
         TrendHttp.request(
             "Gemini",
@@ -109,15 +86,9 @@ class TrendGeminiClient {
     }
     JsonNode choice = payload.path("choices").path(0);
     String content = choice.path("message").path("content").asText("");
-    int promptTokens = payload.path("usage").path("prompt_tokens").asInt(0);
-    int totalTokens = payload.path("usage").path("total_tokens").asInt(promptTokens);
-    var completion =
-        new Completion(
-            content, payload.toString(), model, promptTokens, totalTokens - promptTokens);
     JsonNode refusal = choice.path("message").path("refusal");
     if (refusal.isString()) {
-      throw new UnusableCompletionException(
-          completion,
+      throw new IllegalStateException(
           "Gemini refused to generate the completion ("
               + request
               + ", reason="
@@ -126,8 +97,7 @@ class TrendGeminiClient {
     }
     String reason = choice.path("finish_reason").asText("missing");
     if (!"stop".equals(reason) || content.isBlank()) {
-      throw new UnusableCompletionException(
-          completion,
+      throw new IllegalStateException(
           "Gemini returned an incomplete completion ("
               + request
               + ", finish_reason="
@@ -138,7 +108,7 @@ class TrendGeminiClient {
               + completionUsage(payload)
               + ")");
     }
-    return completion;
+    return content;
   }
 
   private String completionUsage(JsonNode payload) {

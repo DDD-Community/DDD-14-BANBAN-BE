@@ -151,7 +151,11 @@ class TrendIdeasIntegrationTest {
                                 new Feature("알림", "알림 받기"),
                                 new Feature("비교", "출처 비교"),
                                 new Feature("모아보기", "발표 모아보기")),
-                            1))),
+                            1,
+                            null,
+                            null,
+                            null,
+                            null))),
                 extraCard(2, "발표 알림"),
                 extraCard(3, "가격 이력")),
             List.of());

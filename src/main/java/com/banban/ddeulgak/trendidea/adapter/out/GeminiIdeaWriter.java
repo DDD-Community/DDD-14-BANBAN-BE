@@ -1,7 +1,5 @@
 package com.banban.ddeulgak.trendidea.adapter.out;
 
-import com.banban.ddeulgak.trendidea.adapter.out.TrendGeminiClient.Completion;
-import com.banban.ddeulgak.trendidea.adapter.out.TrendGeminiClient.UnusableCompletionException;
 import com.banban.ddeulgak.trendidea.application.domain.Article;
 import com.banban.ddeulgak.trendidea.application.domain.ArticleSignal;
 import com.banban.ddeulgak.trendidea.application.domain.IdeaDraft;
@@ -9,213 +7,153 @@ import com.banban.ddeulgak.trendidea.application.domain.IdeaDraft.LongField;
 import com.banban.ddeulgak.trendidea.application.domain.RecentIdeaCard;
 import com.banban.ddeulgak.trendidea.application.domain.TrendCategory;
 import com.banban.ddeulgak.trendidea.application.port.out.IdeaWriter;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.core.retry.RetryPolicy;
-import org.springframework.core.retry.RetryTemplate;
 import org.springframework.stereotype.Component;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
 class GeminiIdeaWriter implements IdeaWriter {
-  private static final Logger log = LoggerFactory.getLogger(GeminiIdeaWriter.class);
-  private static final int MAX_RETRIES = 1;
-  private static final int SHORTEN_MAX_TOKENS = 2000;
   private static final Pattern JOINED_SENTENCES = Pattern.compile("[.?!][^\\s.?!\\d]");
   private static final Pattern POLITE_ENDING = Pattern.compile("[요죠][.]?$");
 
-  private final TrendGeminiClient gemini;
-  private final AiCallLog calls;
+  private final ChatClient chat;
   private final JsonMapper json;
-  private final RetryTemplate retry;
-  private final Step screen;
-  private final Step group;
-  private final Step card;
-  private final Step shorten;
-  private final Step similar;
 
-  GeminiIdeaWriter(
-      TrendGeminiClient gemini,
-      AiCallLog calls,
-      JsonMapper json,
-      @Value("${idea-pipeline.retry-delay}") Duration retryDelay) {
-    this.gemini = gemini;
-    this.calls = calls;
+  GeminiIdeaWriter(ChatClient.Builder chat, AiCallLog calls, JsonMapper json) {
+    this.chat = chat.defaultAdvisors(calls).build();
     this.json = json;
-    this.retry =
-        new RetryTemplate(RetryPolicy.builder().maxRetries(MAX_RETRIES).delay(retryDelay).build());
-    this.screen = step("SCREEN", "article-screen");
-    this.group = step("GROUP", "article-group");
-    this.card = step("CARD", "idea-card");
-    this.shorten = step("SHORTEN", "idea-shorten");
-    this.similar = step("SIMILAR", "idea-similar");
   }
 
   @Override
   public List<ArticleSignal> screen(List<Article> articles) {
     var input =
-        Map.of(
-            "articles",
-            numbered(
-                articles,
-                (id, article) ->
-                    Map.of("id", id, "title", article.title(), "summary", article.lead())));
-    return call(
-        screen,
-        input,
-        input,
-        null,
-        Picked.class,
-        picked -> {
-          List<Integer> ids = picked.picked().stream().map(Pick::id).toList();
-          requireIds("picked", ids, articles.size());
-          require(Set.copyOf(ids).size() == ids.size(), "picked has duplicate ids");
-          return picked.picked().stream()
-              .map(pick ->
-                  new ArticleSignal(
-                      articles.get(pick.id() - 1), pick.type(), pick.who(), pick.what()))
-              .toList();
-        });
+        numbered(
+            articles.size(),
+            index -> {
+              Article article = articles.get(index);
+              return new ArticleInput(index + 1, article.title(), article.lead());
+            });
+    return ask("article-screen", Map.of("articles", input), Screening.class).picked().stream()
+        .map(pick ->
+            new ArticleSignal(articles.get(pick.id() - 1), pick.type(), pick.who(), pick.what()))
+        .toList();
   }
 
   @Override
   public List<List<ArticleSignal>> group(List<ArticleSignal> signals) {
     var input =
-        Map.of(
-            "articles",
-            numbered(
-                signals,
-                (id, signal) ->
-                    Map.of(
-                        "id",
-                        id,
-                        "title",
-                        signal.article().title(),
-                        "who",
-                        signal.who(),
-                        "what",
-                        signal.what())));
-    return call(
-        group,
-        input,
-        input,
-        null,
-        Groups.class,
-        groups -> {
-          Set<Integer> remaining =
-              new TreeSet<>(IntStream.rangeClosed(1, signals.size()).boxed().toList());
-          List<List<ArticleSignal>> grouped = new ArrayList<>();
-          for (Group group : groups.groups()) {
-            List<ArticleSignal> members =
-                group.ids().stream()
-                    .filter(remaining::remove)
-                    .map(id -> signals.get(id - 1))
-                    .toList();
-            if (!members.isEmpty()) {
-              grouped.add(members);
-            }
-          }
-          if (!remaining.isEmpty()) {
-            log.warn("Grouping missed {} of {} articles", remaining.size(), signals.size());
-            remaining.forEach(id -> grouped.add(List.of(signals.get(id - 1))));
-          }
-          return List.copyOf(grouped);
-        });
+        numbered(
+            signals.size(),
+            index -> {
+              ArticleSignal signal = signals.get(index);
+              return new SignalInput(
+                  index + 1, signal.article().title(), signal.who(), signal.what());
+            });
+    Set<Integer> remaining = new TreeSet<>(numbered(signals.size(), index -> index + 1));
+    List<List<Integer>> groups = new ArrayList<>();
+    for (Group group : ask("article-group", Map.of("articles", input), Grouping.class).groups()) {
+      groups.add(group.ids().stream().filter(remaining::remove).toList());
+    }
+    remaining.forEach(id -> groups.add(List.of(id)));
+    return groups.stream()
+        .filter(ids -> !ids.isEmpty())
+        .map(ids -> ids.stream().map(id -> signals.get(id - 1)).toList())
+        .toList();
   }
 
   @Override
   public Optional<IdeaDraft> write(List<Source> sources) {
-    return call(
-        card,
-        cardInput(sources, Source::body),
-        cardInput(sources, source -> source.signal().article().url()),
-        null,
-        Cards.class,
-        cards -> {
-          require(cards.cards().size() <= 1, "more than one card");
-          return cards.cards().stream().findFirst().map(card -> draft(card, sources.size()));
-        });
+    return ask(
+            "idea-card",
+            cardInput(sources, Source::body),
+            cardInput(sources, source -> source.signal().article().url()),
+            Cards.class)
+        .cards()
+        .stream()
+        .filter(card -> !card.painSourceIds().isEmpty())
+        .findFirst()
+        .map(card -> card.toDraft(sources.size()));
   }
 
   @Override
   public IdeaDraft shorten(IdeaDraft draft) {
     List<LongField> longFields = draft.longFields();
-    var input = Map.of("card", draft, "fields", longFields);
-    return call(
-        shorten,
-        input,
-        input,
-        SHORTEN_MAX_TOKENS,
-        ShortFields.class,
-        fields -> {
-          Map<String, String> texts = new HashMap<>();
-          for (LongField target : longFields) {
-            fields.fields().stream()
-                .filter(field -> field.field().equals(target.field()))
-                .flatMap(field -> field.texts().stream())
-                .map(String::strip)
-                .filter(text -> fits(target, text))
-                .findFirst()
-                .ifPresent(text -> texts.put(target.field(), text));
-          }
-          return draft.replace(texts);
-        });
+    var answer = ask("idea-shorten", Map.of("card", draft, "fields", longFields), Shortening.class);
+    Map<String, String> texts = new HashMap<>();
+    for (LongField target : longFields) {
+      answer.fields().stream()
+          .filter(field -> field.field().equals(target.field()))
+          .flatMap(field -> field.texts().stream())
+          .filter(text -> fits(target, text))
+          .findFirst()
+          .ifPresent(text -> texts.put(target.field(), text));
+    }
+    return draft.replace(texts);
   }
 
   @Override
   public List<List<Integer>> findSimilar(List<RecentIdeaCard> cards) {
-    if (cards.size() < 2) {
-      return List.of();
-    }
     var input =
-        Map.of(
-            "ideas",
-            numbered(
-                cards,
-                (id, card) -> {
-                  Map<String, Object> idea = new LinkedHashMap<>();
-                  idea.put("id", id);
-                  idea.put("keyword", card.keyword());
-                  idea.put("idea_name", card.ideaName());
-                  idea.put("pain", card.pain());
-                  idea.put("solution", card.solution());
-                  return idea;
-                }));
-    return call(
-        similar,
-        input,
-        input,
-        null,
-        SimilarGroups.class,
-        groups -> {
-          List<Integer> ids =
-              groups.groups().stream().flatMap(group -> group.ids().stream()).toList();
-          requireIds("groups", ids, cards.size());
-          require(Set.copyOf(ids).size() == ids.size(), "groups has duplicate ids");
-          return groups.groups().stream()
-              .map(group -> group.ids().stream().map(id -> id - 1).toList())
-              .filter(group -> group.size() > 1)
-              .toList();
-        });
+        numbered(
+            cards.size(),
+            index -> {
+              RecentIdeaCard card = cards.get(index);
+              return new IdeaInput(
+                  index + 1, card.keyword(), card.ideaName(), card.pain(), card.solution());
+            });
+    return ask("idea-similar", Map.of("ideas", input), Similarity.class).groups().stream()
+        .map(group -> group.ids().stream().map(id -> id - 1).toList())
+        .toList();
+  }
+
+  private <T> T ask(String prompt, Object input, Class<T> type) {
+    return ask(prompt, input, input, type);
+  }
+
+  private <T> T ask(String prompt, Object input, Object loggedInput, Class<T> type) {
+    return chat.prompt()
+        .system(new ClassPathResource("prompts/" + prompt + ".txt"))
+        .user(json.writeValueAsString(input))
+        .advisors(advisor ->
+            advisor
+                .param(AiCallLog.STEP, prompt)
+                .param(AiCallLog.INPUT, json.writeValueAsString(loggedInput)))
+        .call()
+        .entity(type, ChatClient.EntityParamSpec::useProviderStructuredOutput);
+  }
+
+  private static <T> List<T> numbered(int size, IntFunction<T> convert) {
+    return IntStream.range(0, size).mapToObj(convert).toList();
+  }
+
+  private static Map<String, ?> cardInput(List<Source> sources, Function<Source, String> text) {
+    return Map.of(
+        "sources",
+        numbered(
+            sources.size(),
+            index -> {
+              Source source = sources.get(index);
+              return new SourceInput(
+                  index + 1, source.signal().article().title(), text.apply(source));
+            }),
+        "signal",
+        sources.stream()
+            .map(Source::signal)
+            .map(signal -> new Signal(signal.type(), signal.who(), signal.what()))
+            .toList());
   }
 
   private static boolean fits(LongField field, String text) {
@@ -231,149 +169,44 @@ class GeminiIdeaWriter implements IdeaWriter {
     };
   }
 
-  private static Map<String, ?> cardInput(List<Source> sources, Function<Source, String> text) {
-    Map<String, Object> numbered = new LinkedHashMap<>();
-    for (int index = 0; index < sources.size(); index++) {
-      Source source = sources.get(index);
-      numbered.put(
-          String.valueOf(index + 1),
-          Map.of(
-              "type",
-              "news",
-              "title",
-              source.signal().article().title(),
-              "text",
-              text.apply(source)));
-    }
-    return Map.of(
-        "sources",
-        numbered,
-        "signal",
-        sources.stream()
-            .map(Source::signal)
-            .map(
-                signal -> Map.of("type", signal.type(), "who", signal.who(), "what", signal.what()))
-            .toList());
-  }
+  private record ArticleInput(int id, String title, String summary) {}
 
-  private static IdeaDraft draft(Card card, int sourceCount) {
-    requireIds("picks", card.picks(), sourceCount);
-    requireIds("painSourceIds", card.painSourceIds(), sourceCount);
-    require(!card.painSourceIds().isEmpty(), "painSourceIds is empty");
-    require(card.features().size() >= 2 && card.features().size() <= 3, "features is not 2..3");
-    List<String> texts =
-        List.of(
-            card.keyword(),
-            card.description(),
-            card.hook(),
-            card.idea_name(),
-            card.happening(),
-            card.target(),
-            card.pain(),
-            card.solution());
-    require(texts.stream().noneMatch(String::isBlank), "card has a blank field");
-    require(
-        card.features().stream()
-            .noneMatch(feature -> feature.name().isBlank() || feature.reason().isBlank()),
-        "feature has a blank field");
-    return new IdeaDraft(
-        card.category(),
-        card.keyword().strip(),
-        card.description().strip(),
-        card.hook().strip(),
-        card.idea_name().strip(),
-        card.happening().strip(),
-        card.picks().stream().distinct().limit(3).toList(),
-        card.target().strip(),
-        card.pain().strip(),
-        card.painSourceIds().stream().distinct().toList(),
-        card.solution().strip(),
-        card.features());
-  }
+  private record SignalInput(int id, String title, String who, String what) {}
 
-  private <T, R> R call(
-      Step step,
-      Map<String, ?> input,
-      Map<String, ?> loggedInput,
-      Integer maxTokens,
-      Class<T> type,
-      Function<T, R> convert) {
-    return retry.invoke(() -> {
-      long startedAt = System.nanoTime();
-      Completion completion = null;
-      try {
-        completion =
-            gemini.exchange(
-                step.prompt(), json.writeValueAsString(input), step.format(), maxTokens);
-        R result = convert.apply(json.readValue(completion.content(), type));
-        save(step, loggedInput, completion, null, startedAt);
-        return result;
-      } catch (RuntimeException exception) {
-        if (exception instanceof UnusableCompletionException unusable) {
-          completion = unusable.completion();
-        }
-        save(step, loggedInput, completion, exception.getMessage(), startedAt);
-        throw exception;
-      }
-    });
-  }
+  private record SourceInput(int id, String title, String text) {}
 
-  private void save(
-      Step step, Map<String, ?> input, Completion completion, String error, long startedAt) {
-    long latencyMs = Duration.ofNanos(System.nanoTime() - startedAt).toMillis();
-    calls.save(step.name(), json.writeValueAsString(input), completion, error, latencyMs);
-  }
+  private record Signal(String type, String who, String what) {}
 
-  private static <T> List<Map<String, ?>> numbered(
-      List<T> items, BiFunction<Integer, T, Map<String, ?>> convert) {
-    List<Map<String, ?>> numbered = new ArrayList<>();
-    for (int index = 0; index < items.size(); index++) {
-      numbered.add(convert.apply(index + 1, items.get(index)));
-    }
-    return numbered;
-  }
+  private record IdeaInput(
+      int id, String keyword, String idea_name, String pain, String solution) {}
 
-  private static void requireIds(String field, List<Integer> ids, int max) {
-    require(ids.stream().allMatch(id -> id >= 1 && id <= max), field + " has an unknown id");
-  }
+  private record Screening(List<Pick> picked) {}
 
-  private static void require(boolean valid, String message) {
-    if (!valid) {
-      throw new IllegalStateException("Invalid AI answer: " + message);
-    }
-  }
-
-  private Step step(String name, String file) {
-    return new Step(
-        name,
-        resource(file + ".txt"),
-        json.readValue(resource(file + ".json"), new TypeReference<>() {}));
-  }
-
-  private static String resource(String file) {
-    try {
-      return new ClassPathResource("prompts/" + file).getContentAsString(StandardCharsets.UTF_8);
-    } catch (IOException exception) {
-      throw new UncheckedIOException(exception);
-    }
-  }
-
-  private record Step(String name, String prompt, Map<String, ?> format) {}
-
-  private record Picked(List<Pick> picked) {}
-
+  @JsonPropertyOrder
   private record Pick(int id, String type, String who, String what, String evidence) {}
 
-  private record Groups(List<Group> groups) {}
+  private record Grouping(List<Group> groups) {}
 
+  @JsonPropertyOrder
   private record Group(List<Integer> ids, String issue) {}
 
-  private record SimilarGroups(List<SimilarGroup> groups) {}
+  private record Similarity(List<SimilarGroup> groups) {}
 
+  @JsonPropertyOrder
   private record SimilarGroup(List<Integer> ids, String reason) {}
 
+  private record Shortening(List<ShortField> fields) {}
+
+  @JsonPropertyOrder
+  private record ShortField(String field, List<String> texts) {}
+
+  @JsonPropertyOrder
   private record Cards(List<Card> cards, List<Excluded> excluded) {}
 
+  @JsonPropertyOrder
+  private record Excluded(String keyword, String reason) {}
+
+  @JsonPropertyOrder
   private record Card(
       String keyword,
       String description,
@@ -385,12 +218,27 @@ class GeminiIdeaWriter implements IdeaWriter {
       String pain,
       List<Integer> painSourceIds,
       String solution,
-      List<IdeaDraft.Feature> features,
-      TrendCategory category) {}
+      List<Feature> features,
+      TrendCategory category) {
 
-  private record Excluded(String keyword, String reason) {}
+    IdeaDraft toDraft(int sourceCount) {
+      return new IdeaDraft(
+          category,
+          keyword,
+          description,
+          hook,
+          idea_name,
+          happening,
+          picks.stream().filter(id -> id >= 1 && id <= sourceCount).distinct().limit(3).toList(),
+          target,
+          pain,
+          solution,
+          features.stream()
+              .map(feature -> new IdeaDraft.Feature(feature.name(), feature.reason()))
+              .toList());
+    }
+  }
 
-  private record ShortFields(List<ShortField> fields) {}
-
-  private record ShortField(String field, List<String> texts) {}
+  @JsonPropertyOrder
+  private record Feature(String name, String reason) {}
 }

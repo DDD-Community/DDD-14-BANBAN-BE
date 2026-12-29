@@ -188,7 +188,6 @@ class IdeaPreparationIntegrationTest {
         List.of(1),
         "사람",
         "불편",
-        List.of(1),
         "해결",
         List.of(new Feature("가", "할 수 있어요"), new Feature("나", "할 수 있어요")));
   }

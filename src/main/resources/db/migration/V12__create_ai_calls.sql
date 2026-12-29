@@ -4,7 +4,6 @@ CREATE TABLE ai_calls (
     model text,
     input jsonb NOT NULL,
     response text,
-    error text,
     latency_ms bigint NOT NULL,
     prompt_tokens integer,
     output_tokens integer,

@@ -99,7 +99,11 @@ final class HistoricalTrendCards {
               "주말에 첫 버전",
               target,
               features,
-              1);
+              1,
+              null,
+              null,
+              null,
+              null);
       var news =
           new CardNews(
               keyword + " · " + name,

@@ -14,7 +14,6 @@ public record IdeaDraft(
     List<Integer> picks,
     String target,
     String pain,
-    List<Integer> painSourceIds,
     String solution,
     List<Feature> features) {
 
@@ -59,7 +58,6 @@ public record IdeaDraft(
         picks,
         texts.getOrDefault("target", target),
         texts.getOrDefault("pain", pain),
-        painSourceIds,
         texts.getOrDefault("solution", solution),
         List.copyOf(replaced));
   }

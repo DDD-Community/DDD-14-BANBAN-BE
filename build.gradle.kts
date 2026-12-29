@@ -46,8 +46,8 @@ dependencies {
 	annotationProcessor("io.github.openfeign.querydsl:querydsl-apt:$querydslVersion:jpa")
 	annotationProcessor("jakarta.persistence:jakarta.persistence-api")
 
-	// AI (provider-neutral API only)
-	implementation("org.springframework.ai:spring-ai-client-chat")
+	// AI
+	implementation("org.springframework.ai:spring-ai-starter-model-openai")
 
 	// HTML, RSS
 	implementation("org.jsoup:jsoup:1.24.1")

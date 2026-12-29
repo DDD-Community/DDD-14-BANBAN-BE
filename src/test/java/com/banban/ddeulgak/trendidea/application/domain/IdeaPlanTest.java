@@ -115,7 +115,6 @@ class IdeaPlanTest {
             List.of(1),
             "사람",
             "불편",
-            List.of(1),
             "해결",
             List.of(new Feature("가", "나"), new Feature("다", "라")));
     var articles =

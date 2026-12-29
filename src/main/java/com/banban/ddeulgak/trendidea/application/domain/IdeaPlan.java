@@ -35,7 +35,7 @@ public final class IdeaPlan {
               .sorted(PRIORITY)
               .toList();
       boolean alreadyPublished = group.stream().anyMatch(index -> index < recent.size());
-      excluded.addAll(alreadyPublished ? members : members.subList(1, members.size()));
+      excluded.addAll(alreadyPublished ? members : members.stream().skip(1).toList());
     }
 
     Set<String> keywords =
