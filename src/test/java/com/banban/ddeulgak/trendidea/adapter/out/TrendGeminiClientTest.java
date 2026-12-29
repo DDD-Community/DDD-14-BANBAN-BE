@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -46,13 +47,18 @@ class TrendGeminiClientTest {
       var client =
           new TrendGeminiClient(
               new JsonMapper(),
-              "http://127.0.0.1:" + server.getAddress().getPort(),
-              "test-key",
-              "gemini-3.5-flash-lite");
+              new GeminiProperties(
+                  "http://127.0.0.1:" + server.getAddress().getPort(),
+                  "test-key",
+                  "gemini-3.5-flash-lite",
+                  BigDecimal.ZERO,
+                  BigDecimal.ZERO));
       var responseFormat =
           Map.of(
-              "type", "json_schema",
-              "json_schema", Map.of("name", schemaName, "schema", Map.of("type", "object")));
+              "type",
+              "json_schema",
+              "json_schema",
+              Map.of("name", schemaName, "schema", Map.of("type", "object")));
       assertThatThrownBy(() -> client.complete("prompt", "input", responseFormat))
           .hasMessageContaining(
               "request_id=req-length",
@@ -105,9 +111,12 @@ class TrendGeminiClientTest {
       var client =
           new TrendGeminiClient(
               new JsonMapper(),
-              "http://127.0.0.1:" + server.getAddress().getPort(),
-              "test-key",
-              "gemini-3.5-flash-lite");
+              new GeminiProperties(
+                  "http://127.0.0.1:" + server.getAddress().getPort(),
+                  "test-key",
+                  "gemini-3.5-flash-lite",
+                  BigDecimal.ZERO,
+                  BigDecimal.ZERO));
       assertThatThrownBy(() -> client.complete("prompt", "input", Map.of()))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("Gemini HTTP " + status)

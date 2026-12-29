@@ -4,7 +4,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -16,21 +16,18 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
+@EnableConfigurationProperties(GeminiProperties.class)
 class TrendGeminiClient {
   private final RestClient client;
   private final JsonMapper json;
   private final String apiKey;
   private final String model;
 
-  TrendGeminiClient(
-      JsonMapper json,
-      @Value("${trend-ideas.gemini-base-url}") String baseUrl,
-      @Value("${trend-ideas.gemini-key}") String apiKey,
-      @Value("${trend-ideas.gemini-model}") String model) {
+  TrendGeminiClient(JsonMapper json, GeminiProperties properties) {
     this.json = json;
-    this.client = TrendHttp.client(baseUrl, Duration.ofMinutes(10));
-    this.apiKey = apiKey;
-    this.model = model;
+    this.client = TrendHttp.client(properties.baseUrl(), Duration.ofMinutes(10));
+    this.apiKey = properties.apiKey();
+    this.model = properties.model();
   }
 
   record Completion(

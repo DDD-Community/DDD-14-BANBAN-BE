@@ -2,23 +2,17 @@ package com.banban.ddeulgak.trendidea.adapter.out;
 
 import com.banban.ddeulgak.trendidea.adapter.out.TrendGeminiClient.Completion;
 import java.math.BigDecimal;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
 class AiCallLog {
   private final JdbcTemplate jdbc;
-  private final BigDecimal inputPrice;
-  private final BigDecimal outputPrice;
+  private final GeminiProperties gemini;
 
-  AiCallLog(
-      JdbcTemplate jdbc,
-      @Value("${idea-pipeline.usd-per-million-input-tokens}") BigDecimal inputPrice,
-      @Value("${idea-pipeline.usd-per-million-output-tokens}") BigDecimal outputPrice) {
+  AiCallLog(JdbcTemplate jdbc, GeminiProperties gemini) {
     this.jdbc = jdbc;
-    this.inputPrice = inputPrice;
-    this.outputPrice = outputPrice;
+    this.gemini = gemini;
   }
 
   void save(String step, String input, Completion completion, String error, long latencyMs) {
@@ -40,9 +34,13 @@ class AiCallLog {
   }
 
   private BigDecimal cost(Completion completion) {
-    return inputPrice
+    return gemini
+        .usdPerMillionInputTokens()
         .multiply(BigDecimal.valueOf(completion.promptTokens()))
-        .add(outputPrice.multiply(BigDecimal.valueOf(completion.outputTokens())))
+        .add(
+            gemini
+                .usdPerMillionOutputTokens()
+                .multiply(BigDecimal.valueOf(completion.outputTokens())))
         .movePointLeft(6);
   }
 }
