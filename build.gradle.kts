@@ -49,6 +49,9 @@ dependencies {
 	// AI (provider-neutral API only)
 	implementation("org.springframework.ai:spring-ai-client-chat")
 
+	// HTML, RSS
+	implementation("org.jsoup:jsoup:1.24.1")
+
 	// Architecture
 	implementation("org.springframework.modulith:spring-modulith-starter-core")
 
