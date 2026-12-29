@@ -79,7 +79,7 @@ class IdeaPreparationService implements PrepareIdeas {
     for (int day = 0; day < dates.size(); day++) {
       responses.addAll(responses(dates.get(day), plan.get(day)));
     }
-    store.saveAll(responses);
+    store.save(responses);
     log.info(
         "Ideas prepared from {} for {} days: cards {}, selected {}, daily {}",
         startDate,
@@ -132,7 +132,7 @@ class IdeaPreparationService implements PrepareIdeas {
     for (IdeaCandidate candidate : candidates) {
       cards.add(card(cards.size() + 1, candidate));
     }
-    return new Response(category.category().id(), category.category().name(), date, cards);
+    return new Response(category.id(), category.categoryName(), date, cards);
   }
 
   private static Card card(int rank, IdeaCandidate candidate) {

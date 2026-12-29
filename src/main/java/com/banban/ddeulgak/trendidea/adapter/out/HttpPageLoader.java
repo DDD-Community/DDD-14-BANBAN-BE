@@ -4,6 +4,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Objects;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -31,9 +32,7 @@ class HttpPageLoader {
   }
 
   String load(String url) {
-    byte[] page =
-        TrendHttp.request(
-            "Article page", () -> client.get().uri(URI.create(url)).retrieve().body(byte[].class));
-    return new String(page, StandardCharsets.UTF_8);
+    byte[] page = client.get().uri(URI.create(url)).retrieve().body(byte[].class);
+    return new String(Objects.requireNonNull(page, "Empty page"), StandardCharsets.UTF_8);
   }
 }

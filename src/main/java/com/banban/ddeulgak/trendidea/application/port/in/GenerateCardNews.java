@@ -53,15 +53,7 @@ public interface GenerateCardNews {
       String pain,
       String solution) {
 
-    public CardNewsIdea withPicks(List<Integer> picks) {
-      return withImageAndPicks(image_key, picks);
-    }
-
     public CardNewsIdea withImageKey(String imageKey) {
-      return withImageAndPicks(imageKey, picks);
-    }
-
-    private CardNewsIdea withImageAndPicks(String imageKey, List<Integer> picks) {
       return new CardNewsIdea(
           keyword,
           imageKey,
@@ -86,11 +78,7 @@ public interface GenerateCardNews {
     }
   }
 
-  record Feature(String name, String desc, String reason) {
-    public Feature(String name, String desc) {
-      this(name, desc, null);
-    }
-  }
+  record Feature(String name, String desc, String reason) {}
 
   record Slide(String heading, String body) {}
 }

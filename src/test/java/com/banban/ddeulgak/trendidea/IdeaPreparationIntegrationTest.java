@@ -80,8 +80,8 @@ class IdeaPreparationIntegrationTest {
 
   @Test
   void showsPreparedCardOnItsDateToEveryIdeaTypeAndKeepsBookmarksAndComments() throws Exception {
-    trends.claim(today.minusDays(1));
-    trends.save(new Response(CATEGORY, "Etc", today.minusDays(1), List.of(), "MEME_TREND"));
+    trends.save(
+        List.of(new Response(CATEGORY, "Etc", today.minusDays(1), List.of(), "MEME_TREND")));
 
     ideas.prepare(today, 2);
 

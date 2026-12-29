@@ -194,7 +194,7 @@ class BookmarkControllerTest {
         idea,
         "고객",
         List.of("기능"),
-        List.of(new Citation("news", "소식", "발췌문", "https://example.com/mcp")),
+        List.of(new Citation("news", "소식", "발췌문", "https://example.com/mcp", null)),
         null,
         null);
   }

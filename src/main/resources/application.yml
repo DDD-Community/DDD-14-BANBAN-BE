@@ -38,18 +38,6 @@ oauth:
 springdoc:
   show-actuator: true
 
-trend-ideas:
-  enabled: ${TREND_IDEAS_ENABLED:false}
-  cron: "${TREND_IDEAS_CRON:0 40 14 * * *}"
-  serpapi-base-url: ${SERPAPI_BASE_URL:https://serpapi.com}
-  serpapi-key: ${SERPAPI_API_KEY:}
-  naver-base-url: ${NAVER_API_HUB_BASE_URL:https://naverapihub.apigw.ntruss.com}
-  naver-client-id: ${NAVER_API_HUB_CLIENT_ID:}
-  naver-client-secret: ${NAVER_API_HUB_CLIENT_SECRET:}
-  gemini-base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
-  gemini-key: ${GEMINI_API_KEY:}
-  gemini-model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
-
 idea-pipeline:
   enabled: ${IDEA_PIPELINE_ENABLED:false}
   article-cron: "0 0 */3 * * *"
