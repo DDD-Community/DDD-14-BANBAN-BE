@@ -63,4 +63,19 @@ class UserPersistenceAdapter implements UserRepository {
           UserErrorCode.NICKNAME_ALREADY_EXISTS, "Nickname already exists", exception);
     }
   }
+
+  @Override
+  public void withdraw(UUID userId, String reasons, String detail) {
+    jdbc.sql("UPDATE users SET nickname = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = :id")
+        .param("id", userId)
+        .update();
+    jdbc.sql("""
+            INSERT INTO user_withdrawals (user_id, reasons, detail, created_at)
+            VALUES (:id, :reasons, :detail, CURRENT_TIMESTAMP)
+            """)
+        .param("id", userId)
+        .param("reasons", reasons)
+        .param("detail", detail)
+        .update();
+  }
 }

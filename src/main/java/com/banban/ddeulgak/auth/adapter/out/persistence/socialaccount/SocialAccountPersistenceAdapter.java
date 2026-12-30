@@ -6,6 +6,7 @@ import com.banban.ddeulgak.auth.application.port.in.AuthErrorCode;
 import com.banban.ddeulgak.auth.application.port.out.SocialAccountRepository;
 import com.banban.ddeulgak.common.domain.exception.BusinessException;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
@@ -39,6 +40,16 @@ class SocialAccountPersistenceAdapter implements SocialAccountRepository {
           "A user is already registered with this " + socialAccount.provider() + " account",
           e);
     }
+  }
+
+  @Override
+  public Optional<SocialAccount> findByUserId(UUID userId) {
+    return socialAccountJpaRepository.findByUserId(userId).map(this::toDomain);
+  }
+
+  @Override
+  public void deleteByUserId(UUID userId) {
+    socialAccountJpaRepository.deleteByUserId(userId);
   }
 
   private SocialAccount toDomain(SocialAccountJpaEntity entity) {

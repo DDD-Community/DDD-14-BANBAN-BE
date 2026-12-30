@@ -14,9 +14,11 @@ import com.banban.ddeulgak.common.domain.exception.BusinessException;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Card;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Response;
+import com.banban.ddeulgak.user.application.port.in.UserWithdrawn;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -82,5 +84,10 @@ class BookmarkService implements SaveBookmarkUseCase, GetBookmarksUseCase, Delet
             + command.date()
             + ", rank "
             + command.rank());
+  }
+
+  @EventListener
+  public void on(UserWithdrawn event) {
+    bookmarkRepository.deleteAllByUserId(event.userId());
   }
 }

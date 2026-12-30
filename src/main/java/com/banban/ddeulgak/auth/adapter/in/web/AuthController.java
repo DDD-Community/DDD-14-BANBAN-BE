@@ -4,9 +4,13 @@ import com.banban.ddeulgak.auth.application.port.in.LoginUseCase;
 import com.banban.ddeulgak.auth.application.port.in.LogoutUseCase;
 import com.banban.ddeulgak.auth.application.port.in.RefreshTokenUseCase;
 import com.banban.ddeulgak.auth.application.port.in.RegisterUseCase;
+import com.banban.ddeulgak.auth.application.port.in.WithdrawUseCase;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +26,7 @@ class AuthController implements AuthApi {
   private final RegisterUseCase registerUseCase;
   private final RefreshTokenUseCase refreshTokenUseCase;
   private final LogoutUseCase logoutUseCase;
+  private final WithdrawUseCase withdrawUseCase;
 
   @PostMapping("/login")
   @Override
@@ -47,5 +52,13 @@ class AuthController implements AuthApi {
   @Override
   public void logout(@Valid @RequestBody LogoutRequest request) {
     logoutUseCase.logout(request.toCommand());
+  }
+
+  @PostMapping("/withdraw")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Override
+  public void withdraw(
+      @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody WithdrawRequest request) {
+    withdrawUseCase.withdraw(request.toCommand(UUID.fromString(jwt.getSubject())));
   }
 }

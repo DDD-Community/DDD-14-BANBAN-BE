@@ -13,4 +13,6 @@ public interface NotificationRepository {
   long countUnreadByUserId(UUID userId);
 
   void markRead(UUID userId, UUID id);
+
+  void deleteByUserId(UUID userId);
 }

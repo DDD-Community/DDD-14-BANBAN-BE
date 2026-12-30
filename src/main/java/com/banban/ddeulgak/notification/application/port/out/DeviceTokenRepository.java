@@ -13,4 +13,6 @@ public interface DeviceTokenRepository {
   List<String> findTokensByUserId(UUID userId);
 
   void deleteByTokens(List<String> tokens);
+
+  void deleteByUserId(UUID userId);
 }

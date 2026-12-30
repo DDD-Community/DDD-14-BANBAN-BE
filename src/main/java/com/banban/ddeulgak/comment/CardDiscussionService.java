@@ -3,11 +3,13 @@ package com.banban.ddeulgak.comment;
 import com.banban.ddeulgak.notification.application.port.in.NotifyReplyCommand;
 import com.banban.ddeulgak.notification.application.port.in.NotifyReplyUseCase;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas;
+import com.banban.ddeulgak.user.application.port.in.UserWithdrawn;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -126,6 +128,19 @@ class CardDiscussionService {
       throw notFound("Comment");
     }
     return comment(viewer, id);
+  }
+
+  @EventListener
+  void on(UserWithdrawn event) {
+    jdbc.sql("UPDATE card_comments SET deleted_at = CURRENT_TIMESTAMP WHERE author_id = :user AND deleted_at IS NULL")
+        .param("user", event.userId())
+        .update();
+    jdbc.sql("DELETE FROM card_comment_hearts WHERE user_id = :user")
+        .param("user", event.userId())
+        .update();
+    jdbc.sql("DELETE FROM user_blocks WHERE blocker_id = :user OR blocked_id = :user")
+        .param("user", event.userId())
+        .update();
   }
 
   void delete(UUID viewer, UUID id) {

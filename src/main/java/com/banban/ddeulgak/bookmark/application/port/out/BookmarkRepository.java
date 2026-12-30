@@ -11,4 +11,6 @@ public interface BookmarkRepository {
   List<Bookmark> findAllByUserIdLatestFirst(UUID userId);
 
   void deleteAllByUserIdAndIds(UUID userId, List<UUID> ids);
+
+  void deleteAllByUserId(UUID userId);
 }

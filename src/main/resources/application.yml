@@ -34,6 +34,10 @@ oauth:
     client-id: ${KAKAO_CLIENT_ID}
   apple:
     client-id: ${APPLE_CLIENT_ID}
+    revoke-enabled: ${APPLE_REVOKE_ENABLED:false}
+    team-id: ${APPLE_TEAM_ID:}
+    key-id: ${APPLE_KEY_ID:}
+    private-key: ${APPLE_PRIVATE_KEY:}
 
 springdoc:
   show-actuator: true
