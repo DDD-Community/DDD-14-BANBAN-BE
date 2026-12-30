@@ -9,6 +9,7 @@ public record UserPreference(
     UUID userId,
     LocalTime notificationTime,
     boolean pushEnabled,
+    boolean replyPushEnabled,
     LocalTime previousNotificationTime,
     LocalDate notificationTimeChangedOn) {
   private static final LocalTime DEFAULT_NOTIFICATION_TIME = LocalTime.of(8, 0);
@@ -22,20 +23,24 @@ public record UserPreference(
   }
 
   public static UserPreference initial(UUID userId, boolean pushEnabled) {
-    return new UserPreference(userId, DEFAULT_NOTIFICATION_TIME, pushEnabled, null, null);
+    return new UserPreference(userId, DEFAULT_NOTIFICATION_TIME, pushEnabled, true, null, null);
   }
 
-  public UserPreference change(LocalTime notificationTime, Boolean pushEnabled, LocalDate today) {
+  public UserPreference change(
+      LocalTime notificationTime, Boolean pushEnabled, Boolean replyPushEnabled, LocalDate today) {
     boolean enabled = pushEnabled != null ? pushEnabled : this.pushEnabled;
+    boolean replyEnabled = replyPushEnabled != null ? replyPushEnabled : this.replyPushEnabled;
     if (notificationTime == null || notificationTime.equals(this.notificationTime)) {
       return new UserPreference(
           userId,
           this.notificationTime,
           enabled,
+          replyEnabled,
           previousNotificationTime,
           notificationTimeChangedOn);
     }
-    return new UserPreference(userId, notificationTime, enabled, notificationTimeOn(today), today);
+    return new UserPreference(
+        userId, notificationTime, enabled, replyEnabled, notificationTimeOn(today), today);
   }
 
   public LocalTime notificationTimeOn(LocalDate date) {

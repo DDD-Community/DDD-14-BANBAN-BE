@@ -40,7 +40,8 @@ class UserPreferenceControllerTest {
         .perform(get(PATH).header("Authorization", "Bearer " + accessToken))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.notificationTime").value("08:00"))
-        .andExpect(jsonPath("$.pushEnabled").value(true));
+        .andExpect(jsonPath("$.pushEnabled").value(true))
+        .andExpect(jsonPath("$.replyPushEnabled").value(true));
   }
 
   @Test
@@ -52,6 +53,17 @@ class UserPreferenceControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.pushEnabled").value(false))
         .andExpect(jsonPath("$.notificationTime").value("08:00"));
+  }
+
+  @Test
+  void patchTurnsReplyPushOff() throws Exception {
+    patchWith(
+            """
+            {"replyPushEnabled": false}
+            """)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.replyPushEnabled").value(false))
+        .andExpect(jsonPath("$.pushEnabled").value(true));
   }
 
   @Test

@@ -138,7 +138,7 @@ class NewIdeasNotificationServiceTest {
   private UUID newUser(LocalTime notificationTime, boolean pushEnabled) {
     UUID userId = registerUserUseCase.register(new RegisterUserCommand(pushEnabled)).userId();
     updateUserPreferenceUseCase.update(
-        new UpdateUserPreferenceCommand(userId, notificationTime, null));
+        new UpdateUserPreferenceCommand(userId, notificationTime, null, null));
     return userId;
   }
 

@@ -38,6 +38,7 @@ class UserPreferencePersistenceAdapter implements UserPreferenceRepository {
         preference.userId(),
         preference.notificationTime(),
         preference.pushEnabled(),
+        preference.replyPushEnabled(),
         preference.previousNotificationTime(),
         preference.notificationTimeChangedOn(),
         null);
@@ -48,6 +49,7 @@ class UserPreferencePersistenceAdapter implements UserPreferenceRepository {
         entity.getUserId(),
         entity.getNotificationTime(),
         entity.isPushEnabled(),
+        entity.isReplyPushEnabled(),
         entity.getPreviousNotificationTime(),
         entity.getNotificationTimeChangedOn());
   }

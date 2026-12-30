@@ -38,7 +38,11 @@ class UserPreferenceService
   public UserPreferenceResult update(UpdateUserPreferenceCommand command) {
     UserPreference changed =
         find(command.userId())
-            .change(command.notificationTime(), command.pushEnabled(), LocalDate.now(SEOUL));
+            .change(
+                command.notificationTime(),
+                command.pushEnabled(),
+                command.replyPushEnabled(),
+                LocalDate.now(SEOUL));
     return toResult(userPreferenceRepository.save(changed));
   }
 
@@ -57,6 +61,7 @@ class UserPreferenceService
   }
 
   private static UserPreferenceResult toResult(UserPreference preference) {
-    return new UserPreferenceResult(preference.notificationTime(), preference.pushEnabled());
+    return new UserPreferenceResult(
+        preference.notificationTime(), preference.pushEnabled(), preference.replyPushEnabled());
   }
 }

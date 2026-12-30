@@ -9,9 +9,11 @@ record UserPreferenceResponse(
     @Schema(description = "알림 시간 (24시간 HH:mm)", type = "string", example = "21:00")
         @JsonFormat(pattern = "HH:mm")
         LocalTime notificationTime,
-    @Schema(description = "푸시 알림 여부", example = "true") boolean pushEnabled) {
+    @Schema(description = "새 아이디어 알림 여부", example = "true") boolean pushEnabled,
+    @Schema(description = "답글 알림 여부", example = "true") boolean replyPushEnabled) {
 
   static UserPreferenceResponse from(UserPreferenceResult result) {
-    return new UserPreferenceResponse(result.notificationTime(), result.pushEnabled());
+    return new UserPreferenceResponse(
+        result.notificationTime(), result.pushEnabled(), result.replyPushEnabled());
   }
 }

@@ -30,21 +30,21 @@ class UserPreferenceTest {
   }
 
   private static UserPreference preferenceAt(LocalTime time) {
-    return new UserPreference(USER_ID, time, true, null, null);
+    return new UserPreference(USER_ID, time, true, true, null, null);
   }
 
   @Test
   void changeKeepsFieldsThatAreNotGiven() {
-    UserPreference changed = preferenceAt(LocalTime.of(9, 0)).change(null, false, TODAY);
+    UserPreference changed = preferenceAt(LocalTime.of(9, 0)).change(null, false, null, TODAY);
 
     assertThat(changed)
-        .isEqualTo(new UserPreference(USER_ID, LocalTime.of(9, 0), false, null, null));
+        .isEqualTo(new UserPreference(USER_ID, LocalTime.of(9, 0), false, true, null, null));
   }
 
   @Test
   void changedNotificationTimeAppliesFromTheNextDay() {
     UserPreference changed =
-        preferenceAt(LocalTime.of(8, 0)).change(LocalTime.of(19, 0), null, TODAY);
+        preferenceAt(LocalTime.of(8, 0)).change(LocalTime.of(19, 0), null, null, TODAY);
 
     assertThat(changed.notificationTime()).isEqualTo(LocalTime.of(19, 0));
     assertThat(changed.notificationTimeOn(TODAY)).isEqualTo(LocalTime.of(8, 0));
@@ -55,8 +55,8 @@ class UserPreferenceTest {
   void changingTwiceOnTheSameDayKeepsTodaysOriginalTime() {
     UserPreference changed =
         preferenceAt(LocalTime.of(8, 0))
-            .change(LocalTime.of(19, 0), null, TODAY)
-            .change(LocalTime.of(21, 0), null, TODAY);
+            .change(LocalTime.of(19, 0), null, null, TODAY)
+            .change(LocalTime.of(21, 0), null, null, TODAY);
 
     assertThat(changed.notificationTimeOn(TODAY)).isEqualTo(LocalTime.of(8, 0));
     assertThat(changed.notificationTimeOn(TODAY.plusDays(1))).isEqualTo(LocalTime.of(21, 0));
