@@ -26,6 +26,8 @@ class UserPreferenceJpaEntity {
 
   private boolean pushEnabled;
 
+  private boolean replyPushEnabled;
+
   private LocalTime previousNotificationTime;
 
   private LocalDate notificationTimeChangedOn;

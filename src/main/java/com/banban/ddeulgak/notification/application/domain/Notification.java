@@ -32,11 +32,31 @@ public record Notification(
         Instant.now());
   }
 
+  public static Notification reply(
+      UUID userId, LocalDate ideaDate, int categoryId, int rank, UUID commentId, String body) {
+    return new Notification(
+        UUID.randomUUID(),
+        userId,
+        NotificationType.REPLY,
+        body,
+        ideaDate,
+        categoryId,
+        rank,
+        commentId,
+        null,
+        Instant.now());
+  }
+
   public PushMessage toPushMessage(String pushBody) {
     Map<String, String> data = new LinkedHashMap<>();
     data.put("type", type.name());
     data.put("notificationId", id.toString());
     data.put("date", ideaDate.toString());
+    if (type == NotificationType.REPLY) {
+      data.put("categoryId", categoryId.toString());
+      data.put("rank", rank.toString());
+      data.put("commentId", commentId.toString());
+    }
     return new PushMessage(type.title(), pushBody, data);
   }
 }

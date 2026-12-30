@@ -8,7 +8,8 @@ import lombok.experimental.Accessors;
 @Accessors(fluent = true)
 @RequiredArgsConstructor
 public enum NotificationType {
-  DAILY_IDEA("오늘의 새 아이디어");
+  DAILY_IDEA("오늘의 새 아이디어"),
+  REPLY("내 댓글에 답글이 달렸어요");
 
   private final String title;
 }

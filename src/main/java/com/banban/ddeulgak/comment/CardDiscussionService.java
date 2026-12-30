@@ -1,5 +1,7 @@
 package com.banban.ddeulgak.comment;
 
+import com.banban.ddeulgak.notification.application.port.in.NotifyReplyCommand;
+import com.banban.ddeulgak.notification.application.port.in.NotifyReplyUseCase;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -43,6 +45,7 @@ class CardDiscussionService {
 
   private final JdbcClient jdbc;
   private final TrendIdeas trends;
+  private final NotifyReplyUseCase replyNotifications;
 
   List<Comment> list(UUID viewer, int categoryId, LocalDate date, int rank) {
     var card = card(categoryId, date, rank);
@@ -96,6 +99,15 @@ class CardDiscussionService {
             .update();
     if (inserted == 0) {
       throw notFound("Reply parent");
+    }
+    if (parentId != null) {
+      UUID parentAuthor =
+          jdbc.sql("SELECT author_id FROM card_comments WHERE id = :parent")
+              .param("parent", parentId)
+              .query(UUID.class)
+              .single();
+      replyNotifications.notify(
+          new NotifyReplyCommand(parentAuthor, viewer, date, categoryId, rank, id, body));
     }
     return comment(viewer, id);
   }

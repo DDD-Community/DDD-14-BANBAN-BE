@@ -58,6 +58,9 @@ class CardDiscussionIntegrationTest {
             .content("{\"body\":\"답글\",\"parentId\":\"" + id + "\"}"))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.parentId").value(id));
+    mvc.perform(get("/api/v1/notifications").with(as(author)))
+        .andExpect(jsonPath("$.notifications[0].type").value("REPLY"))
+        .andExpect(jsonPath("$.notifications[0].body").value("답글"));
 
     mvc.perform(patch("/api/v1/users/me/nickname").with(as(author))
             .contentType(MediaType.APPLICATION_JSON).content("{\"nickname\":\"바꾼이름\"}"))

@@ -4,4 +4,4 @@ import java.time.LocalTime;
 import java.util.UUID;
 
 public record UpdateUserPreferenceCommand(
-    UUID userId, LocalTime notificationTime, Boolean pushEnabled) {}
+    UUID userId, LocalTime notificationTime, Boolean pushEnabled, Boolean replyPushEnabled) {}
