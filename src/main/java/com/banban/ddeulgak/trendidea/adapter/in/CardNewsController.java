@@ -4,10 +4,12 @@ import com.banban.ddeulgak.trendidea.adapter.in.TrendIdeaController.CardResponse
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNewsIdea;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.Listing;
+import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.RecentIdea;
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.Slide;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,6 +36,12 @@ class CardNewsController {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "categoryId must be positive");
     }
     return cardNews.list(categoryId);
+  }
+
+  @GetMapping("/api/v1/trend-ideas/card-news/recent")
+  @Operation(summary = "홈 아이디어 조회", description = "오늘을 포함한 최근 3일의 아이디어를 최신순으로 최대 15개 반환합니다.")
+  RecentResponse recent() {
+    return new RecentResponse(cardNews.recent(LocalDate.now(ZoneId.of("Asia/Seoul"))));
   }
 
   @GetMapping("/api/v1/trend-ideas/card-news/detail")
@@ -66,6 +74,8 @@ class CardNewsController {
         result.cardNews().slides(),
         result.cardNews().idea() == null ? List.of() : List.of(result.cardNews().idea()));
   }
+
+  record RecentResponse(List<RecentIdea> ideas) {}
 
   record Response(
       int categoryId,
