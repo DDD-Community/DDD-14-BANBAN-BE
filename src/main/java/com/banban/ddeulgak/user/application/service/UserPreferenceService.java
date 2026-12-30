@@ -9,7 +9,9 @@ import com.banban.ddeulgak.user.application.port.in.UpdateUserPreferenceUseCase;
 import com.banban.ddeulgak.user.application.port.in.UserErrorCode;
 import com.banban.ddeulgak.user.application.port.in.UserPreferenceResult;
 import com.banban.ddeulgak.user.application.port.out.UserPreferenceRepository;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class UserPreferenceService
     implements GetUserPreferenceUseCase, UpdateUserPreferenceUseCase, GetPushTargetsUseCase {
+
+  private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
   private final UserPreferenceRepository userPreferenceRepository;
 
@@ -33,14 +37,16 @@ class UserPreferenceService
   @Transactional
   public UserPreferenceResult update(UpdateUserPreferenceCommand command) {
     UserPreference changed =
-        find(command.userId()).change(command.notificationTime(), command.pushEnabled());
+        find(command.userId())
+            .change(command.notificationTime(), command.pushEnabled(), LocalDate.now(SEOUL));
     return toResult(userPreferenceRepository.save(changed));
   }
 
   @Override
   @Transactional(readOnly = true)
-  public List<UUID> getUserIds(LocalTime notificationTime) {
-    return userPreferenceRepository.findPushEnabledUserIdsByNotificationTime(notificationTime);
+  public List<UUID> getUserIds(LocalDate date, LocalTime notificationTime) {
+    return userPreferenceRepository.findPushEnabledUserIdsByNotificationTime(
+        date, notificationTime);
   }
 
   private UserPreference find(UUID userId) {

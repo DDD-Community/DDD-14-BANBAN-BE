@@ -22,7 +22,7 @@ class RegisterUserServiceTest {
     var result = registerUserUseCase.register(new RegisterUserCommand(false));
 
     assertThat(userPreferenceRepository.findByUserId(result.userId()))
-        .contains(new UserPreference(result.userId(), LocalTime.of(8, 0), false));
+        .contains(new UserPreference(result.userId(), LocalTime.of(8, 0), false, null, null));
   }
 
   @Test

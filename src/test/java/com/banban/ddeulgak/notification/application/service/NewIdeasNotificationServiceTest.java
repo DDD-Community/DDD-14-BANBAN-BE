@@ -19,6 +19,7 @@ import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNe
 import com.banban.ddeulgak.trendidea.application.port.in.GenerateCardNews.CardNewsIdea;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Card;
 import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas.Response;
+import com.banban.ddeulgak.user.application.port.in.GetPushTargetsUseCase;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserUseCase;
 import com.banban.ddeulgak.user.application.port.in.UpdateUserPreferenceCommand;
@@ -26,6 +27,7 @@ import com.banban.ddeulgak.user.application.port.in.UpdateUserPreferenceUseCase;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -46,6 +48,7 @@ class NewIdeasNotificationServiceTest {
 
   @Autowired SendNewIdeasNotificationsUseCase sendNewIdeasNotificationsUseCase;
   @Autowired RegisterUserUseCase registerUserUseCase;
+  @Autowired GetPushTargetsUseCase getPushTargetsUseCase;
   @Autowired UpdateUserPreferenceUseCase updateUserPreferenceUseCase;
   @Autowired RegisterDeviceTokenUseCase registerDeviceTokenUseCase;
   @Autowired JdbcTemplate jdbcTemplate;
@@ -91,6 +94,17 @@ class NewIdeasNotificationServiceTest {
     sendNewIdeasNotificationsUseCase.send(IDEA_DATE, NOTIFICATION_TIME);
 
     verify(pushSender, never()).send(any(), any());
+  }
+
+  @Test
+  void notificationTimeChangeAppliesFromTheNextDay() {
+    UUID userId = newUser(NOTIFICATION_TIME, true);
+    LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+
+    assertThat(getPushTargetsUseCase.getUserIds(today, LocalTime.of(8, 0))).contains(userId);
+    assertThat(getPushTargetsUseCase.getUserIds(today, NOTIFICATION_TIME)).doesNotContain(userId);
+    assertThat(getPushTargetsUseCase.getUserIds(today.plusDays(1), NOTIFICATION_TIME))
+        .contains(userId);
   }
 
   @Test

@@ -4,6 +4,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -24,6 +25,10 @@ class UserPreferenceJpaEntity {
   private LocalTime notificationTime;
 
   private boolean pushEnabled;
+
+  private LocalTime previousNotificationTime;
+
+  private LocalDate notificationTimeChangedOn;
 
   @UpdateTimestamp private Instant updatedAt;
 }

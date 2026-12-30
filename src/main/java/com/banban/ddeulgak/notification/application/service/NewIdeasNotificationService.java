@@ -42,7 +42,7 @@ class NewIdeasNotificationService implements SendNewIdeasNotificationsUseCase {
     if (message.isEmpty()) {
       return;
     }
-    for (UUID userId : getPushTargetsUseCase.getUserIds(notificationTime)) {
+    for (UUID userId : getPushTargetsUseCase.getUserIds(date, notificationTime)) {
       try {
         sendTo(userId, date, message.get());
       } catch (RuntimeException e) {
