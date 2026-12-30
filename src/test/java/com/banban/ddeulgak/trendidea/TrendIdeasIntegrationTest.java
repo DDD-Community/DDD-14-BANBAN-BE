@@ -20,7 +20,6 @@ import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserUseCase;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,15 +47,12 @@ class TrendIdeasIntegrationTest {
 
   @BeforeEach
   void setUp() {
-    toolUser = user("PRACTICAL_TOOL");
-    store.save(
-        List.of(
-            new Response(18, "Technology", DATE, List.of(card("도구")), "PRACTICAL_TOOL"),
-            new Response(18, "Technology", DATE, List.of(card("밈")), "MEME_TREND")));
+    toolUser = user();
+    store.save(List.of(new Response(18, "Technology", DATE, List.of(card("도구")))));
   }
 
   @Test
-  void readsStoredCardsOfTheUsersIdeaType() throws Exception {
+  void readsStoredCards() throws Exception {
     mvc.perform(get(IDEAS).param("categoryId", "18").with(toolUser))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.date").value(DATE.toString()))
@@ -66,9 +62,6 @@ class TrendIdeasIntegrationTest {
         .andExpect(jsonPath("$.cards[0].increasePercentage").value(1400))
         .andExpect(jsonPath("$.cards[0].rank").doesNotExist())
         .andExpect(jsonPath("$.cards[0].sources[0].url").value("https://example.com/galaxy"));
-    mvc.perform(get(IDEAS).param("categoryId", "18").with(user("MEME_TREND")))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.cards[0].aiAnalysis.idea").value("밈"));
     mvc.perform(get(IDEAS).param("categoryId", "999").with(toolUser))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.cards").isEmpty());
@@ -142,8 +135,8 @@ class TrendIdeasIntegrationTest {
     return "?categoryId=18&date=" + DATE + "&rank=" + rank;
   }
 
-  private RequestPostProcessor user(String ideaType) {
-    var command = new RegisterUserCommand("DEV_AI", ideaType, LocalTime.NOON, false);
+  private RequestPostProcessor user() {
+    var command = new RegisterUserCommand(false);
     String userId = users.register(command).userId().toString();
     return jwt().jwt(token -> token.subject(userId));
   }

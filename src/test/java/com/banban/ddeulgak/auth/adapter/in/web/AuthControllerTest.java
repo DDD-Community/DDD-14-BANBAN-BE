@@ -38,7 +38,7 @@ class AuthControllerTest {
 
   @Test
   void registerReturnsCreatedWithAccessToken() throws Exception {
-    register("09:00")
+    register()
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.accessToken").exists())
         .andExpect(jsonPath("$.refreshToken").exists());
@@ -47,37 +47,41 @@ class AuthControllerTest {
   @Test
   void registerSavesPushEnabledFromRequest() throws Exception {
     String accessToken =
-        JsonPath.read(
-            register("09:00").andReturn().getResponse().getContentAsString(), "$.accessToken");
+        JsonPath.read(register().andReturn().getResponse().getContentAsString(), "$.accessToken");
 
     mockMvc
         .perform(
             MockMvcRequestBuilders.get("/api/v1/users/me/preferences")
                 .header("Authorization", "Bearer " + accessToken))
-        .andExpect(jsonPath("$.pushEnabled").value(false));
+        .andExpect(jsonPath("$.pushEnabled").value(true));
   }
 
   @Test
-  void registerWithoutPushEnabledReturnsBadRequest() throws Exception {
-    post(
-            "/api/v1/auth/register",
-            """
-            {
-              "provider": "KAKAO",
-              "idToken": "%s",
-              "interestCategory": "DEV_AI",
-              "ideaType": "PRACTICAL_TOOL",
-              "notificationTime": "09:00"
-            }
-            """
-                .formatted(idToken))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+  void registerWithoutPushEnabledSavesDefaults() throws Exception {
+    String accessToken =
+        JsonPath.read(
+            post(
+                    "/api/v1/auth/register",
+                    """
+                    {"provider": "KAKAO", "idToken": "%s"}
+                    """
+                        .formatted(idToken))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.accessToken");
+
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.get("/api/v1/users/me/preferences")
+                .header("Authorization", "Bearer " + accessToken))
+        .andExpect(jsonPath("$.pushEnabled").value(false))
+        .andExpect(jsonPath("$.notificationTime").value("08:00"));
   }
 
   @Test
   void loginAfterRegisterReturnsAccessToken() throws Exception {
-    register("09:00");
+    register();
 
     login().andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").exists());
   }
@@ -91,9 +95,9 @@ class AuthControllerTest {
 
   @Test
   void registerTwiceReturnsConflict() throws Exception {
-    register("09:00");
+    register();
 
-    register("09:00")
+    register()
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("ALREADY_REGISTERED"));
   }
@@ -131,15 +135,8 @@ class AuthControllerTest {
   }
 
   @Test
-  void malformedTimeReturnsBadRequest() throws Exception {
-    register("9시")
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
-  }
-
-  @Test
   void refreshReturnsNewTokenPair() throws Exception {
-    String refreshToken = refreshTokenOf(register("09:00"));
+    String refreshToken = refreshTokenOf(register());
 
     post("/api/v1/auth/refresh", refreshTokenBody(refreshToken))
         .andExpect(status().isOk())
@@ -156,7 +153,7 @@ class AuthControllerTest {
 
   @Test
   void logoutReturnsNoContent() throws Exception {
-    String refreshToken = refreshTokenOf(register("09:00"));
+    String refreshToken = refreshTokenOf(register());
 
     post("/api/v1/auth/logout", refreshTokenBody(refreshToken)).andExpect(status().isNoContent());
   }
@@ -181,20 +178,13 @@ class AuthControllerTest {
             .formatted(idToken));
   }
 
-  private ResultActions register(String notificationTime) throws Exception {
+  private ResultActions register() throws Exception {
     return post(
         "/api/v1/auth/register",
         """
-        {
-          "provider": "KAKAO",
-          "idToken": "%s",
-          "interestCategory": "DEV_AI",
-          "ideaType": "PRACTICAL_TOOL",
-          "notificationTime": "%s",
-          "pushEnabled": false
-        }
+        {"provider": "KAKAO", "idToken": "%s", "pushEnabled": true}
         """
-            .formatted(idToken, notificationTime));
+            .formatted(idToken));
   }
 
   private ResultActions post(String path, String body) throws Exception {

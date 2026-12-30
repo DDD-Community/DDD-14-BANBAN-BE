@@ -66,36 +66,34 @@ class PostgresTrendIdeaStore implements TrendIdeaStore {
   }
 
   @Override
-  public Optional<Response> latest(int categoryId, String ideaType) {
+  public Optional<Response> latest(int categoryId) {
     return jdbc
         .query(
             """
             SELECT payload FROM trend_idea_snapshot
-            WHERE category_id = ? AND idea_type IN (?, 'LEGACY')
+            WHERE category_id = ?
               AND run_date <= (now() AT TIME ZONE 'Asia/Seoul')::date
-            ORDER BY run_date DESC, (idea_type = 'LEGACY') LIMIT 1
+            ORDER BY run_date DESC, (idea_type = 'LEGACY') DESC, idea_type LIMIT 1
             """,
             (result, row) -> json.readValue(result.getString("payload"), Response.class),
-            categoryId,
-            ideaType)
+            categoryId)
         .stream()
         .findFirst();
   }
 
   @Override
-  public Optional<Response> find(int categoryId, LocalDate date, String ideaType) {
+  public Optional<Response> find(int categoryId, LocalDate date) {
     return jdbc
         .query(
             """
             SELECT payload FROM trend_idea_snapshot
-            WHERE category_id = ? AND run_date = ? AND idea_type IN (?, 'LEGACY')
+            WHERE category_id = ? AND run_date = ?
               AND run_date <= (now() AT TIME ZONE 'Asia/Seoul')::date
-            ORDER BY (idea_type = 'LEGACY') LIMIT 1
+            ORDER BY (idea_type = 'LEGACY') DESC, idea_type LIMIT 1
             """,
             (result, row) -> json.readValue(result.getString("payload"), Response.class),
             categoryId,
-            date,
-            ideaType)
+            date)
         .stream()
         .findFirst();
   }

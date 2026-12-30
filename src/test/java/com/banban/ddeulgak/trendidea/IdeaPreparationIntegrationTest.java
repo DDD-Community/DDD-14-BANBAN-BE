@@ -30,7 +30,6 @@ import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserUseCase;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -79,18 +78,14 @@ class IdeaPreparationIntegrationTest {
   }
 
   @Test
-  void showsPreparedCardOnItsDateToEveryIdeaTypeAndKeepsBookmarksAndComments() throws Exception {
+  void showsPreparedCardOnItsDateAndKeepsBookmarksAndComments() throws Exception {
     trends.save(
         List.of(new Response(CATEGORY, "Etc", today.minusDays(1), List.of(), "MEME_TREND")));
 
     ideas.prepare(today, 2);
 
-    for (String ideaType : List.of("MEME_TREND", "PRACTICAL_TOOL", "MONETIZATION")) {
-      var user =
-          as(
-              users
-                  .register(new RegisterUserCommand("DEV_AI", ideaType, LocalTime.NOON, false))
-                  .userId());
+    for (int count = 0; count < 3; count++) {
+      var user = as(users.register(new RegisterUserCommand(false)).userId());
       mvc.perform(get(CARD_NEWS).param("categoryId", "99").with(user))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.date").value(today.toString()))

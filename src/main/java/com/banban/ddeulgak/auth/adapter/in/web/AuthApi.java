@@ -16,7 +16,7 @@ interface AuthApi {
   @ApiResponse(responseCode = "404", description = "USER_NOT_REGISTERED")
   TokenResponse login(LoginRequest request);
 
-  @Operation(summary = "가입", description = "소셜 계정과 온보딩 값으로 가입하고 토큰을 발급합니다.")
+  @Operation(summary = "가입", description = "소셜 계정으로 가입하고 토큰을 발급합니다.")
   @ApiResponse(responseCode = "201", description = "가입 성공")
   @ApiResponse(responseCode = "400", description = "INVALID_INPUT")
   @ApiResponse(responseCode = "401", description = "INVALID_SOCIAL_TOKEN")

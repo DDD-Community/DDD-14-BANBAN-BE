@@ -17,7 +17,6 @@ import com.banban.ddeulgak.auth.application.port.in.RegisterCommand;
 import com.banban.ddeulgak.auth.application.port.in.RegisterUseCase;
 import com.banban.ddeulgak.auth.application.port.out.SocialTokenVerifier;
 import com.banban.ddeulgak.common.domain.exception.BusinessException;
-import java.time.LocalTime;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -112,7 +111,6 @@ class AuthServiceTest {
   }
 
   private RegisterCommand registerCommand() {
-    return new RegisterCommand(
-        "KAKAO", idToken, "DEV_AI", "PRACTICAL_TOOL", LocalTime.of(9, 0), true);
+    return new RegisterCommand("KAKAO", idToken, true);
   }
 }
