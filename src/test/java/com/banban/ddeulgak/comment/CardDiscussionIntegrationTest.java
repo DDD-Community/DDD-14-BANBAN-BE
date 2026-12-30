@@ -16,7 +16,6 @@ import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserUseCase;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,14 +40,13 @@ class CardDiscussionIntegrationTest {
 
   @Test
   void threadsUseCurrentNicknamesAndRespectHeartsReportsAndBlocks() throws Exception {
-    var command = new RegisterUserCommand("DEV_AI", "MEME_TREND", LocalTime.NOON, false);
+    var command = new RegisterUserCommand(false);
     UUID author = users.register(command).userId();
     UUID viewer = users.register(command).userId();
     var card = mock(TrendIdeas.Card.class);
     when(card.rank()).thenReturn(1);
     var snapshot = new TrendIdeas.Response(18, "Technology", DATE, List.of(card), "MEME_TREND");
-    when(trends.find(author, 18, DATE)).thenReturn(Optional.of(snapshot));
-    when(trends.find(viewer, 18, DATE)).thenReturn(Optional.of(snapshot));
+    when(trends.find(18, DATE)).thenReturn(Optional.of(snapshot));
 
     var response = mvc.perform(post(COMMENTS).with(as(author))
             .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"첫 댓글\"}"))

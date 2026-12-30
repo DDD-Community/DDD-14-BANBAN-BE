@@ -1,7 +1,5 @@
 package com.banban.ddeulgak.user.application.service;
 
-import com.banban.ddeulgak.user.application.domain.IdeaType;
-import com.banban.ddeulgak.user.application.domain.InterestCategory;
 import com.banban.ddeulgak.user.application.domain.User;
 import com.banban.ddeulgak.user.application.domain.UserPreference;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
@@ -24,13 +22,7 @@ class RegisterUserService implements RegisterUserUseCase {
   @Transactional
   public RegisterUserResult register(RegisterUserCommand command) {
     User user = userRepository.create();
-    userPreferenceRepository.save(
-        new UserPreference(
-            user.id(),
-            InterestCategory.valueOf(command.interestCategory()),
-            IdeaType.valueOf(command.ideaType()),
-            command.notificationTime(),
-            command.pushEnabled()));
+    userPreferenceRepository.save(UserPreference.initial(user.id(), command.pushEnabled()));
     return new RegisterUserResult(user.id());
   }
 }

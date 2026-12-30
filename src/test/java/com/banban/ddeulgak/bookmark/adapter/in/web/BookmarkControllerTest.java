@@ -16,7 +16,6 @@ import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserUseCase;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -153,10 +152,7 @@ class BookmarkControllerTest {
   }
 
   private String newUserToken() {
-    UUID userId =
-        registerUserUseCase
-            .register(new RegisterUserCommand("DEV_AI", "PRACTICAL_TOOL", LocalTime.of(9, 0), true))
-            .userId();
+    UUID userId = registerUserUseCase.register(new RegisterUserCommand(true)).userId();
     return accessTokenIssuer.issue(userId);
   }
 

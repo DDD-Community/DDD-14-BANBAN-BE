@@ -39,14 +39,7 @@ class RegisterService implements RegisterUseCase {
     }
 
     UUID userId =
-        registerUserUseCase
-            .register(
-                new RegisterUserCommand(
-                    command.interestCategory(),
-                    command.ideaType(),
-                    command.notificationTime(),
-                    command.pushEnabled()))
-            .userId();
+        registerUserUseCase.register(new RegisterUserCommand(command.pushEnabled())).userId();
     socialAccountRepository.save(new SocialAccount(userId, provider, providerUserId));
     return tokenPairIssuer.issue(userId);
   }

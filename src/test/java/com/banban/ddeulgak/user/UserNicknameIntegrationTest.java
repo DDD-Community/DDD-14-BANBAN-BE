@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.banban.ddeulgak.IntegrationTest;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserUseCase;
-import java.time.LocalTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,7 +27,7 @@ class UserNicknameIntegrationTest {
 
   @Test
   void assignsDistinctNicknamesAndValidatesChanges() throws Exception {
-    var command = new RegisterUserCommand("DEV_AI", "MEME_TREND", LocalTime.NOON, false);
+    var command = new RegisterUserCommand(false);
     UUID first = users.register(command).userId();
     UUID second = users.register(command).userId();
     String firstNickname = nickname(first);

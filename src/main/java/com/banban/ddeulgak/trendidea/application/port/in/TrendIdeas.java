@@ -4,10 +4,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 public interface TrendIdeas {
-  Response latest(UUID userId, int categoryId);
+  Response latest(int categoryId);
 
   PopularKeywords popularKeywords();
 
@@ -25,7 +24,7 @@ public interface TrendIdeas {
 
   record KeywordDetail(String keyword, String keywordSource) {}
 
-  Optional<Response> find(UUID userId, int categoryId, LocalDate date);
+  Optional<Response> find(int categoryId, LocalDate date);
 
   record Response(
       int categoryId, String categoryName, LocalDate date, List<Card> cards, String ideaType) {

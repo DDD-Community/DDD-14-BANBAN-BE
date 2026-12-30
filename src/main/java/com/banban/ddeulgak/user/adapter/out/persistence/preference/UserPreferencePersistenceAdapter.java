@@ -25,20 +25,11 @@ class UserPreferencePersistenceAdapter implements UserPreferenceRepository {
 
   private UserPreferenceJpaEntity toEntity(UserPreference preference) {
     return new UserPreferenceJpaEntity(
-        preference.userId(),
-        preference.interestCategory(),
-        preference.ideaType(),
-        preference.notificationTime(),
-        preference.pushEnabled(),
-        null);
+        preference.userId(), preference.notificationTime(), preference.pushEnabled(), null);
   }
 
   private UserPreference toDomain(UserPreferenceJpaEntity entity) {
     return new UserPreference(
-        entity.getUserId(),
-        entity.getInterestCategory(),
-        entity.getIdeaType(),
-        entity.getNotificationTime(),
-        entity.isPushEnabled());
+        entity.getUserId(), entity.getNotificationTime(), entity.isPushEnabled());
   }
 }

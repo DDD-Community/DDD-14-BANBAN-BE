@@ -1,8 +1,6 @@
 package com.banban.ddeulgak.user.application.service;
 
 import com.banban.ddeulgak.common.domain.exception.BusinessException;
-import com.banban.ddeulgak.user.application.domain.IdeaType;
-import com.banban.ddeulgak.user.application.domain.InterestCategory;
 import com.banban.ddeulgak.user.application.domain.UserPreference;
 import com.banban.ddeulgak.user.application.port.in.GetUserPreferenceUseCase;
 import com.banban.ddeulgak.user.application.port.in.UpdateUserPreferenceCommand;
@@ -31,14 +29,7 @@ class UserPreferenceService implements GetUserPreferenceUseCase, UpdateUserPrefe
   @Transactional
   public UserPreferenceResult update(UpdateUserPreferenceCommand command) {
     UserPreference changed =
-        find(command.userId())
-            .change(
-                command.interestCategory() != null
-                    ? InterestCategory.valueOf(command.interestCategory())
-                    : null,
-                command.ideaType() != null ? IdeaType.valueOf(command.ideaType()) : null,
-                command.notificationTime(),
-                command.pushEnabled());
+        find(command.userId()).change(command.notificationTime(), command.pushEnabled());
     return toResult(userPreferenceRepository.save(changed));
   }
 
@@ -50,10 +41,6 @@ class UserPreferenceService implements GetUserPreferenceUseCase, UpdateUserPrefe
   }
 
   private static UserPreferenceResult toResult(UserPreference preference) {
-    return new UserPreferenceResult(
-        preference.interestCategory().name(),
-        preference.ideaType().name(),
-        preference.notificationTime(),
-        preference.pushEnabled());
+    return new UserPreferenceResult(preference.notificationTime(), preference.pushEnabled());
   }
 }

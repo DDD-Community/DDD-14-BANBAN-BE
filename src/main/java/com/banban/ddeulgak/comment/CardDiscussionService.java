@@ -45,7 +45,7 @@ class CardDiscussionService {
   private final TrendIdeas trends;
 
   List<Comment> list(UUID viewer, int categoryId, LocalDate date, int rank) {
-    var card = card(viewer, categoryId, date, rank);
+    var card = card(categoryId, date, rank);
     return jdbc.sql(SELECT_COMMENT + VISIBLE + """
             AND c.category_id = :category AND c.run_date = :date
             AND c.rank = :rank AND c.idea_type = :type
@@ -72,7 +72,7 @@ class CardDiscussionService {
   @Transactional
   Comment post(UUID viewer, int categoryId, LocalDate date, int rank, UUID parentId, String body) {
     body = text(body, 1000, "Comment");
-    var card = card(viewer, categoryId, date, rank);
+    var card = card(categoryId, date, rank);
     UUID id = UUID.randomUUID();
     int inserted =
         jdbc.sql("""
@@ -199,8 +199,8 @@ class CardDiscussionService {
         .update();
   }
 
-  private TrendIdeas.Response card(UUID viewer, int categoryId, LocalDate date, int rank) {
-    return trends.find(viewer, categoryId, date)
+  private TrendIdeas.Response card(int categoryId, LocalDate date, int rank) {
+    return trends.find(categoryId, date)
         .filter(snapshot -> snapshot.cards().stream().anyMatch(card -> card.rank() == rank))
         .orElseThrow(() -> notFound("Card"));
   }

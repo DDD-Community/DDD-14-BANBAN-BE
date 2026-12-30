@@ -10,7 +10,6 @@ import com.banban.ddeulgak.auth.application.port.out.SocialAccountRepository;
 import com.banban.ddeulgak.common.domain.exception.BusinessException;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserUseCase;
-import java.time.LocalTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,10 +22,7 @@ class SocialAccountPersistenceAdapterTest {
 
   @Test
   void savingDuplicateSocialAccountThrowsAlreadyRegistered() {
-    UUID userId =
-        registerUserUseCase
-            .register(new RegisterUserCommand("FOOD", "MEME_TREND", LocalTime.of(9, 0), true))
-            .userId();
+    UUID userId = registerUserUseCase.register(new RegisterUserCommand(true)).userId();
     var account = new SocialAccount(userId, SocialProvider.APPLE, UUID.randomUUID().toString());
     socialAccountRepository.save(account);
 
