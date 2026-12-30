@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -15,13 +17,14 @@ class CorsTest {
 
   @Autowired MockMvc mockMvc;
 
-  @Test
-  void preflightFromAllowedOriginSucceedsWithoutToken() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {"GET", "POST", "PUT", "PATCH", "DELETE"})
+  void preflightFromAllowedOriginSucceedsWithoutToken(String method) throws Exception {
     mockMvc
         .perform(
             options(PATH)
                 .header("Origin", "capacitor://localhost")
-                .header("Access-Control-Request-Method", "PATCH")
+                .header("Access-Control-Request-Method", method)
                 .header("Access-Control-Request-Headers", "authorization,content-type"))
         .andExpect(status().isOk())
         .andExpect(header().string("Access-Control-Allow-Origin", "capacitor://localhost"));
