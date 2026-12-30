@@ -60,13 +60,12 @@ class IdeaPipelineSchedule {
   }
 
   void prepareIdeas(LocalDate today) {
-    LocalDate startDate = today.plusDays(1);
-    LocalDate endDate = startDate.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
-    int days = Math.toIntExact(ChronoUnit.DAYS.between(startDate, endDate)) + 1;
+    LocalDate endDate = today.with(TemporalAdjusters.next(DayOfWeek.SUNDAY));
+    int days = Math.toIntExact(ChronoUnit.DAYS.between(today, endDate)) + 1;
     try {
-      ideas.prepare(startDate, days);
+      ideas.prepare(today, days);
     } catch (RuntimeException exception) {
-      log.error("Idea preparation failed from {} ({})", startDate, exception.getMessage());
+      log.error("Idea preparation failed from {} ({})", today, exception.getMessage());
     }
   }
 }
