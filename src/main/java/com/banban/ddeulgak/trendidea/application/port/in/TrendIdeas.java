@@ -26,6 +26,8 @@ public interface TrendIdeas {
 
   Optional<Response> find(int categoryId, LocalDate date);
 
+  List<Response> find(LocalDate date);
+
   record Response(
       int categoryId, String categoryName, LocalDate date, List<Card> cards, String ideaType) {
     public Response(int categoryId, String categoryName, LocalDate date, List<Card> cards) {

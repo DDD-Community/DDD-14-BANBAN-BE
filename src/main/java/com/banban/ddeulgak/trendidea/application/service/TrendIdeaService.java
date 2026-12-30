@@ -29,6 +29,11 @@ class TrendIdeaService implements TrendIdeas {
   }
 
   @Override
+  public List<Response> find(LocalDate date) {
+    return store.between(date, date.plusDays(1));
+  }
+
+  @Override
   public PopularKeywords popularKeywords() {
     return store
         .latestPopularKeywords()

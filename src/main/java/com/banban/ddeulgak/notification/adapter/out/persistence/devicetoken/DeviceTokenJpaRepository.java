@@ -1,9 +1,11 @@
 package com.banban.ddeulgak.notification.adapter.out.persistence.devicetoken;
 
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 interface DeviceTokenJpaRepository extends JpaRepository<DeviceTokenJpaEntity, UUID> {
 
@@ -24,4 +26,12 @@ interface DeviceTokenJpaRepository extends JpaRepository<DeviceTokenJpaEntity, U
   @Modifying
   @Query("delete from DeviceTokenJpaEntity d where d.userId = :userId and d.token = :token")
   void deleteByUserIdAndToken(UUID userId, String token);
+
+  @Query("select d.token from DeviceTokenJpaEntity d where d.userId = :userId")
+  List<String> findTokensByUserId(UUID userId);
+
+  @Modifying
+  @Transactional
+  @Query("delete from DeviceTokenJpaEntity d where d.token in :tokens")
+  void deleteByTokens(List<String> tokens);
 }
