@@ -29,7 +29,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,8 +71,24 @@ class NewIdeasNotificationServiceTest {
     ArgumentCaptor<PushMessage> message = ArgumentCaptor.forClass(PushMessage.class);
     verify(pushSender).send(eq(List.of(token)), message.capture());
     assertThat(message.getValue().body()).isEqualTo("동네 러닝 코치 1회권 외 2개의 아이디어가 도착했어요");
+    assertThat(message.getValue().title()).isEqualTo("오늘의 새 아이디어");
     assertThat(message.getValue().data())
-        .isEqualTo(Map.of("type", "DAILY_IDEA", "date", "2026-12-29"));
+        .containsEntry("type", "DAILY_IDEA")
+        .containsEntry("date", "2026-12-29")
+        .containsKey("notificationId");
+  }
+
+  @Test
+  void keepsTheNotificationEvenWithoutADevice() {
+    UUID userId = newUser(NOTIFICATION_TIME, true);
+
+    sendNewIdeasNotificationsUseCase.send(IDEA_DATE, NOTIFICATION_TIME);
+
+    verify(pushSender, never()).send(any(), any());
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select body from notifications where user_id = ?", String.class, userId))
+        .isEqualTo("동네 러닝 코치 1회권 외 2개");
   }
 
   @Test
