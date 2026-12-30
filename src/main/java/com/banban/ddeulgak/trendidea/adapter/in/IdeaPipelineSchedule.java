@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -23,6 +24,7 @@ class IdeaPipelineSchedule {
 
   private final CollectArticles articles;
   private final PrepareIdeas ideas;
+  private final AtomicBoolean preparing = new AtomicBoolean();
 
   IdeaPipelineSchedule(CollectArticles articles, PrepareIdeas ideas) {
     this.articles = articles;
@@ -36,7 +38,25 @@ class IdeaPipelineSchedule {
 
   @Scheduled(cron = "${idea-pipeline.idea-cron}", zone = SEOUL)
   void prepareIdeas() {
-    prepareIdeas(LocalDate.now(ZoneId.of(SEOUL)));
+    if (preparing.compareAndSet(false, true)) {
+      runPreparation();
+    }
+  }
+
+  boolean triggerIdeas() {
+    if (!preparing.compareAndSet(false, true)) {
+      return false;
+    }
+    Thread.startVirtualThread(this::runPreparation);
+    return true;
+  }
+
+  private void runPreparation() {
+    try {
+      prepareIdeas(LocalDate.now(ZoneId.of(SEOUL)));
+    } finally {
+      preparing.set(false);
+    }
   }
 
   void prepareIdeas(LocalDate today) {
