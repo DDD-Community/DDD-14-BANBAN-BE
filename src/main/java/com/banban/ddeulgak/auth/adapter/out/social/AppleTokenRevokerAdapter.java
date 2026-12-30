@@ -56,7 +56,7 @@ class AppleTokenRevokerAdapter implements AppleTokenRevoker {
                 .generatePrivate(
                     new PKCS8EncodedKeySpec(
                         Base64.getMimeDecoder()
-                            .decode(privateKey.replaceAll("-----[A-Z ]+-----", ""))));
+                            .decode(privateKey.replaceAll("-----[A-Z ]+-----|\\\\n", ""))));
   }
 
   @Override

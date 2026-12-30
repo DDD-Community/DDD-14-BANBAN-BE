@@ -43,9 +43,9 @@ class AppleTokenRevokerAdapterTest {
     generator.initialize(new ECGenParameterSpec("secp256r1"));
     keyPair = generator.generateKeyPair();
     String pem =
-        "-----BEGIN PRIVATE KEY-----\n"
-            + Base64.getMimeEncoder().encodeToString(keyPair.getPrivate().getEncoded())
-            + "\n-----END PRIVATE KEY-----";
+        "-----BEGIN PRIVATE KEY-----\\n"
+            + Base64.getEncoder().encodeToString(keyPair.getPrivate().getEncoded())
+            + "\\n-----END PRIVATE KEY-----";
     RestClient.Builder builder = RestClient.builder();
     server = MockRestServiceServer.bindTo(builder).build();
     adapter = new AppleTokenRevokerAdapter(builder, "com.ddd.banban", "TEAM", "KEY", pem);
