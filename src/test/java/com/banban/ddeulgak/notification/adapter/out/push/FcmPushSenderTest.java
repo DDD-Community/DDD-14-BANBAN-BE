@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 class FcmPushSenderTest {
 
   static final PushMessage MESSAGE =
-      new PushMessage("뜰각", "두쫀쿠 재고 지도 외 2개의 아이디어가 새로 나왔어요", Map.of("type", "DAILY_IDEA"));
+      new PushMessage("오늘의 새 아이디어", "두쫀쿠 재고 지도 외 2개의 아이디어가 도착했어요", Map.of("type", "DAILY_IDEA"));
 
   FirebaseMessaging firebaseMessaging = mock(FirebaseMessaging.class);
   FcmPushSender sender = new FcmPushSender(firebaseMessaging);

@@ -68,7 +68,7 @@ class NewIdeasNotificationServiceTest {
 
     ArgumentCaptor<PushMessage> message = ArgumentCaptor.forClass(PushMessage.class);
     verify(pushSender).send(eq(List.of(token)), message.capture());
-    assertThat(message.getValue().body()).isEqualTo("동네 러닝 코치 1회권 외 2개의 아이디어가 새로 나왔어요");
+    assertThat(message.getValue().body()).isEqualTo("동네 러닝 코치 1회권 외 2개의 아이디어가 도착했어요");
     assertThat(message.getValue().data())
         .isEqualTo(Map.of("type", "DAILY_IDEA", "date", "2026-12-29"));
   }

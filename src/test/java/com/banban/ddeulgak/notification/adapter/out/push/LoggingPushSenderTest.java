@@ -20,12 +20,13 @@ class LoggingPushSenderTest {
         new LoggingPushSender()
             .send(
                 List.of("token-1", "token-2"),
-                new PushMessage("뜰각", "두쫀쿠 외 2개의 아이디어가 새로 나왔어요", Map.of("type", "DAILY_IDEA")));
+                new PushMessage(
+                    "오늘의 새 아이디어", "두쫀쿠 외 2개의 아이디어가 도착했어요", Map.of("type", "DAILY_IDEA")));
 
     assertThat(result.unregisteredTokens()).isEmpty();
     assertThat(output)
         .contains("Push to 2 device(s)")
-        .contains("두쫀쿠 외 2개의 아이디어가 새로 나왔어요")
+        .contains("두쫀쿠 외 2개의 아이디어가 도착했어요")
         .contains("type=DAILY_IDEA");
   }
 }
