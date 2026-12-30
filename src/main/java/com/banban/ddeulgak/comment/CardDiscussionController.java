@@ -1,5 +1,6 @@
 package com.banban.ddeulgak.comment;
 
+import com.banban.ddeulgak.comment.CardDiscussionService.AuthoredComment;
 import com.banban.ddeulgak.comment.CardDiscussionService.BlockedUser;
 import com.banban.ddeulgak.comment.CardDiscussionService.Comment;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,6 +32,12 @@ class CardDiscussionController {
   private static final String COMMENT = "/comments/{commentId}";
   private static final String BLOCKS = "/users/me/blocks";
   private final CardDiscussionService discussion;
+
+  @GetMapping("/users/me/comments")
+  @Operation(summary = "내 댓글과 답글 조회", description = "내가 작성한 댓글과 답글을 최신순으로 반환합니다.")
+  List<AuthoredComment> myComments(@AuthenticationPrincipal Jwt jwt) {
+    return discussion.listMine(userId(jwt));
+  }
 
   @GetMapping(CARD_COMMENTS)
   @Operation(summary = "카드 댓글과 답글 조회", description = "답글은 parentId로 원댓글과 연결합니다.")

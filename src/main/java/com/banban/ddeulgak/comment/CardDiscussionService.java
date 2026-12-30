@@ -31,6 +31,7 @@ class CardDiscussionService {
   private static final String SELECT_COMMENT =
       """
       SELECT c.id, c.parent_id, c.created_at, c.updated_at, c.deleted_at IS NOT NULL AS deleted,
+             c.category_id, c.run_date AS date, c.rank, c.idea_type,
              CASE WHEN c.deleted_at IS NULL THEN c.author_id END AS author_id,
              CASE WHEN c.deleted_at IS NULL THEN u.nickname END AS nickname,
              CASE WHEN c.deleted_at IS NULL THEN c.body END AS body,
@@ -48,6 +49,16 @@ class CardDiscussionService {
   private final JdbcClient jdbc;
   private final TrendIdeas trends;
   private final NotifyReplyUseCase replyNotifications;
+
+  List<AuthoredComment> listMine(UUID viewer) {
+    return jdbc.sql(SELECT_COMMENT + """
+            c.author_id = :viewer AND c.deleted_at IS NULL
+            ORDER BY c.created_at DESC, c.id DESC
+            """)
+        .param("viewer", viewer)
+        .query(AuthoredComment.class)
+        .list();
+  }
 
   List<Comment> list(UUID viewer, int categoryId, LocalDate date, int rank) {
     var card = card(categoryId, date, rank);
@@ -273,6 +284,11 @@ class CardDiscussionService {
       UUID id, UUID parentId, UUID authorId, String nickname, String body,
       OffsetDateTime createdAt, OffsetDateTime updatedAt, boolean deleted,
       long heartCount, boolean hearted) {}
+
+  record AuthoredComment(
+      UUID id, UUID parentId, UUID authorId, String nickname, String body,
+      OffsetDateTime createdAt, OffsetDateTime updatedAt, long heartCount, boolean hearted,
+      int categoryId, LocalDate date, int rank, String ideaType) {}
 
   record BlockedUser(UUID userId, String nickname) {}
 }

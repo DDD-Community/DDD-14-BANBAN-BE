@@ -85,7 +85,21 @@ class CardDiscussionIntegrationTest {
     mvc.perform(put(comment + "/heart").with(as(viewer))).andExpect(status().isNotFound());
     mvc.perform(delete(block).with(as(viewer))).andExpect(status().isNoContent());
 
+    String mine = "/api/v1/users/me/comments";
+    mvc.perform(get(mine).with(as(author)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].id").value(id))
+        .andExpect(jsonPath("$[0].nickname").value("바꾼이름"))
+        .andExpect(jsonPath("$[0].categoryId").value(18))
+        .andExpect(jsonPath("$[0].date").value(DATE.toString()))
+        .andExpect(jsonPath("$[0].rank").value(1));
+    mvc.perform(get(mine).with(as(viewer)))
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].parentId").value(id));
+
     mvc.perform(delete(comment).with(as(author))).andExpect(status().isNoContent());
+    mvc.perform(get(mine).with(as(author))).andExpect(jsonPath("$.length()").value(0));
     mvc.perform(get(COMMENTS).with(as(viewer)))
         .andExpect(jsonPath("$[0].deleted").value(true))
         .andExpect(jsonPath("$[0].body").isEmpty())
