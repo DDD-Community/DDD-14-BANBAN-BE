@@ -11,17 +11,12 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class IdeaPipelineScheduleTest {
   @ParameterizedTest
-  @CsvSource({
-    "2026-12-30, 2026-12-31, 4",
-    "2027-01-02, 2027-01-03, 1",
-    "2027-01-03, 2027-01-04, 7",
-    "2027-01-04, 2027-01-05, 6"
-  })
-  void preparesFromTomorrowThroughTheComingSunday(LocalDate today, LocalDate startDate, int days) {
+  @CsvSource({"2026-12-30, 5", "2027-01-02, 2", "2027-01-03, 8", "2027-01-04, 7"})
+  void preparesFromTodayThroughTheNextSunday(LocalDate today, int days) {
     PrepareIdeas ideas = mock();
 
     new IdeaPipelineSchedule(mock(CollectArticles.class), ideas).prepareIdeas(today);
 
-    verify(ideas).prepare(startDate, days);
+    verify(ideas).prepare(today, days);
   }
 }
