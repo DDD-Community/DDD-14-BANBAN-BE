@@ -6,7 +6,6 @@ import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaStore;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -18,14 +17,14 @@ class TrendIdeaService implements TrendIdeas {
   }
 
   @Override
-  public Response latest(UUID userId, int categoryId) {
+  public Response latest(int categoryId) {
     return store
         .latest(categoryId)
         .orElseGet(() -> new Response(categoryId, null, null, List.of()));
   }
 
   @Override
-  public Optional<Response> find(UUID userId, int categoryId, LocalDate date) {
+  public Optional<Response> find(int categoryId, LocalDate date) {
     return store.find(categoryId, date);
   }
 

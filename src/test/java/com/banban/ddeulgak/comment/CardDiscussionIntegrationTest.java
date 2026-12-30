@@ -46,8 +46,7 @@ class CardDiscussionIntegrationTest {
     var card = mock(TrendIdeas.Card.class);
     when(card.rank()).thenReturn(1);
     var snapshot = new TrendIdeas.Response(18, "Technology", DATE, List.of(card), "MEME_TREND");
-    when(trends.find(author, 18, DATE)).thenReturn(Optional.of(snapshot));
-    when(trends.find(viewer, 18, DATE)).thenReturn(Optional.of(snapshot));
+    when(trends.find(18, DATE)).thenReturn(Optional.of(snapshot));
 
     var response = mvc.perform(post(COMMENTS).with(as(author))
             .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"첫 댓글\"}"))

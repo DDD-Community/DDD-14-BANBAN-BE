@@ -34,7 +34,7 @@ class BookmarkService implements SaveBookmarkUseCase, GetBookmarksUseCase, Delet
   public UUID save(SaveBookmarkCommand command) {
     Response snapshot =
         trendIdeas
-            .find(command.userId(), command.categoryId(), command.date())
+            .find(command.categoryId(), command.date())
             .orElseThrow(() -> ideaNotFound(command));
     Card card =
         snapshot.cards().stream()
