@@ -40,6 +40,7 @@ springdoc:
 
 idea-pipeline:
   enabled: ${IDEA_PIPELINE_ENABLED:false}
+  trigger-key: ${IDEA_PIPELINE_TRIGGER_KEY:}
   article-cron: "0 0 */3 * * *"
   idea-cron: "0 0 20-23 * * *"
   usd-per-million-input-tokens: 0.3
