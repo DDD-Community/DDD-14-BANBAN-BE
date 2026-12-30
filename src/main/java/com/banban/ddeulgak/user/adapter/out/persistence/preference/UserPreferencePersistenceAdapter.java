@@ -2,6 +2,9 @@ package com.banban.ddeulgak.user.adapter.out.persistence.preference;
 
 import com.banban.ddeulgak.user.application.domain.UserPreference;
 import com.banban.ddeulgak.user.application.port.out.UserPreferenceRepository;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -23,13 +26,29 @@ class UserPreferencePersistenceAdapter implements UserPreferenceRepository {
     return userPreferenceJpaRepository.findById(userId).map(this::toDomain);
   }
 
+  @Override
+  public List<UUID> findPushEnabledUserIdsByNotificationTime(
+      LocalDate date, LocalTime notificationTime) {
+    return userPreferenceJpaRepository.findPushEnabledUserIdsByNotificationTime(
+        date, notificationTime);
+  }
+
   private UserPreferenceJpaEntity toEntity(UserPreference preference) {
     return new UserPreferenceJpaEntity(
-        preference.userId(), preference.notificationTime(), preference.pushEnabled(), null);
+        preference.userId(),
+        preference.notificationTime(),
+        preference.pushEnabled(),
+        preference.previousNotificationTime(),
+        preference.notificationTimeChangedOn(),
+        null);
   }
 
   private UserPreference toDomain(UserPreferenceJpaEntity entity) {
     return new UserPreference(
-        entity.getUserId(), entity.getNotificationTime(), entity.isPushEnabled());
+        entity.getUserId(),
+        entity.getNotificationTime(),
+        entity.isPushEnabled(),
+        entity.getPreviousNotificationTime(),
+        entity.getNotificationTimeChangedOn());
   }
 }

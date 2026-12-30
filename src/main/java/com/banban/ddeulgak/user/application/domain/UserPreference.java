@@ -1,10 +1,16 @@
 package com.banban.ddeulgak.user.application.domain;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Objects;
 import java.util.UUID;
 
-public record UserPreference(UUID userId, LocalTime notificationTime, boolean pushEnabled) {
+public record UserPreference(
+    UUID userId,
+    LocalTime notificationTime,
+    boolean pushEnabled,
+    LocalTime previousNotificationTime,
+    LocalDate notificationTimeChangedOn) {
   private static final LocalTime DEFAULT_NOTIFICATION_TIME = LocalTime.of(8, 0);
 
   public UserPreference {
@@ -16,13 +22,23 @@ public record UserPreference(UUID userId, LocalTime notificationTime, boolean pu
   }
 
   public static UserPreference initial(UUID userId, boolean pushEnabled) {
-    return new UserPreference(userId, DEFAULT_NOTIFICATION_TIME, pushEnabled);
+    return new UserPreference(userId, DEFAULT_NOTIFICATION_TIME, pushEnabled, null, null);
   }
 
-  public UserPreference change(LocalTime notificationTime, Boolean pushEnabled) {
-    return new UserPreference(
-        userId,
-        notificationTime != null ? notificationTime : this.notificationTime,
-        pushEnabled != null ? pushEnabled : this.pushEnabled);
+  public UserPreference change(LocalTime notificationTime, Boolean pushEnabled, LocalDate today) {
+    boolean enabled = pushEnabled != null ? pushEnabled : this.pushEnabled;
+    if (notificationTime == null || notificationTime.equals(this.notificationTime)) {
+      return new UserPreference(
+          userId,
+          this.notificationTime,
+          enabled,
+          previousNotificationTime,
+          notificationTimeChangedOn);
+    }
+    return new UserPreference(userId, notificationTime, enabled, notificationTimeOn(today), today);
+  }
+
+  public LocalTime notificationTimeOn(LocalDate date) {
+    return date.equals(notificationTimeChangedOn) ? previousNotificationTime : notificationTime;
   }
 }

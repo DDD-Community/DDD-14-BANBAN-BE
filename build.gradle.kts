@@ -52,6 +52,9 @@ dependencies {
 	// HTML, RSS
 	implementation("org.jsoup:jsoup:1.24.1")
 
+	// Push
+	implementation("com.google.firebase:firebase-admin:9.12.0")
+
 	// Architecture
 	implementation("org.springframework.modulith:spring-modulith-starter-core")
 
