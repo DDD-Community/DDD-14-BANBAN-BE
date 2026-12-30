@@ -27,6 +27,11 @@ class UserPreferencePersistenceAdapter implements UserPreferenceRepository {
   }
 
   @Override
+  public void deleteByUserId(UUID userId) {
+    userPreferenceJpaRepository.deleteById(userId);
+  }
+
+  @Override
   public List<UUID> findPushEnabledUserIdsByNotificationTime(
       LocalDate date, LocalTime notificationTime) {
     return userPreferenceJpaRepository.findPushEnabledUserIdsByNotificationTime(

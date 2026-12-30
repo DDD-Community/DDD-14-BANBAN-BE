@@ -13,4 +13,8 @@ interface BookmarkJpaRepository extends JpaRepository<BookmarkJpaEntity, UUID> {
   @Modifying
   @Query("delete from BookmarkJpaEntity b where b.userId = :userId and b.id in :ids")
   int deleteAllByUserIdAndIds(UUID userId, List<UUID> ids);
+
+  @Modifying
+  @Query("delete from BookmarkJpaEntity b where b.userId = :userId")
+  void deleteAllByUserId(UUID userId);
 }

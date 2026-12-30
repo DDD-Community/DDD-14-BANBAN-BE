@@ -6,9 +6,11 @@ import com.banban.ddeulgak.notification.application.port.in.NotificationResult;
 import com.banban.ddeulgak.notification.application.port.in.ReadNotificationCommand;
 import com.banban.ddeulgak.notification.application.port.in.ReadNotificationUseCase;
 import com.banban.ddeulgak.notification.application.port.out.NotificationRepository;
+import com.banban.ddeulgak.user.application.port.in.UserWithdrawn;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,5 +52,10 @@ class NotificationService implements GetNotificationsUseCase, ReadNotificationUs
         notification.commentId(),
         notification.readAt() != null,
         notification.createdAt());
+  }
+
+  @EventListener
+  public void on(UserWithdrawn event) {
+    notificationRepository.deleteByUserId(event.userId());
   }
 }

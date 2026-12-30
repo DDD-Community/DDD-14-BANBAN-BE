@@ -34,4 +34,8 @@ interface DeviceTokenJpaRepository extends JpaRepository<DeviceTokenJpaEntity, U
   @Transactional
   @Query("delete from DeviceTokenJpaEntity d where d.token in :tokens")
   void deleteByTokens(List<String> tokens);
+
+  @Modifying
+  @Query("delete from DeviceTokenJpaEntity d where d.userId = :userId")
+  void deleteByUserId(UUID userId);
 }

@@ -1,11 +1,14 @@
 package com.banban.ddeulgak.auth.adapter.in.web;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.oauth2.jwt.Jwt;
 
-@Tag(name = "인증", description = "소셜 로그인, 가입, 토큰 재발급, 로그아웃")
+@Tag(name = "인증", description = "소셜 로그인, 가입, 토큰 재발급, 로그아웃, 탈퇴")
 @SecurityRequirements
 interface AuthApi {
 
@@ -33,4 +36,12 @@ interface AuthApi {
   @ApiResponse(responseCode = "204", description = "로그아웃 성공")
   @ApiResponse(responseCode = "400", description = "INVALID_INPUT")
   void logout(LogoutRequest request);
+
+  @Operation(summary = "탈퇴", description = "계정과 활동 내역을 삭제합니다.")
+  @SecurityRequirement(name = "bearerAuth")
+  @ApiResponse(responseCode = "204", description = "탈퇴 성공")
+  @ApiResponse(responseCode = "400", description = "INVALID_INPUT, AUTHORIZATION_CODE_REQUIRED")
+  @ApiResponse(responseCode = "401", description = "인증 실패, INVALID_SOCIAL_TOKEN")
+  @ApiResponse(responseCode = "404", description = "USER_NOT_REGISTERED")
+  void withdraw(@Parameter(hidden = true) Jwt jwt, WithdrawRequest request);
 }

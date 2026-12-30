@@ -9,4 +9,8 @@ interface SocialAccountJpaRepository extends JpaRepository<SocialAccountJpaEntit
 
   Optional<SocialAccountJpaEntity> findByProviderAndProviderUserId(
       SocialProvider provider, String providerUserId);
+
+  Optional<SocialAccountJpaEntity> findByUserId(UUID userId);
+
+  void deleteByUserId(UUID userId);
 }

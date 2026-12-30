@@ -13,5 +13,7 @@ public interface UserPreferenceRepository {
 
   Optional<UserPreference> findByUserId(UUID userId);
 
+  void deleteByUserId(UUID userId);
+
   List<UUID> findPushEnabledUserIdsByNotificationTime(LocalDate date, LocalTime notificationTime);
 }

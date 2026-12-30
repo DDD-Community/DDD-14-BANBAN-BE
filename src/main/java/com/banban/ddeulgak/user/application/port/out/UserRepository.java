@@ -12,4 +12,6 @@ public interface UserRepository {
   Optional<User> findById(UUID userId);
 
   boolean updateNickname(UUID userId, String nickname);
+
+  void withdraw(UUID userId, String reasons, String detail);
 }

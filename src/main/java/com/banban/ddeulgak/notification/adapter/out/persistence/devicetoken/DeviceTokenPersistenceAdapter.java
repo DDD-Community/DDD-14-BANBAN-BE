@@ -33,4 +33,9 @@ class DeviceTokenPersistenceAdapter implements DeviceTokenRepository {
   public void deleteByTokens(List<String> tokens) {
     deviceTokenJpaRepository.deleteByTokens(tokens);
   }
+
+  @Override
+  public void deleteByUserId(UUID userId) {
+    deviceTokenJpaRepository.deleteByUserId(userId);
+  }
 }

@@ -46,6 +46,11 @@ class BookmarkPersistenceAdapter implements BookmarkRepository {
     bookmarkJpaRepository.deleteAllByUserIdAndIds(userId, ids);
   }
 
+  @Override
+  public void deleteAllByUserId(UUID userId) {
+    bookmarkJpaRepository.deleteAllByUserId(userId);
+  }
+
   private Bookmark toDomain(BookmarkJpaEntity entity) {
     return new Bookmark(
         entity.getId(),

@@ -85,6 +85,14 @@ class NotificationPersistenceAdapter implements NotificationRepository {
         .update();
   }
 
+  @Override
+  public void deleteByUserId(UUID userId) {
+    jdbcClient
+        .sql("delete from notifications where user_id = :userId")
+        .param("userId", userId)
+        .update();
+  }
+
   private static Notification toDomain(ResultSet row, int rowNumber) throws SQLException {
     OffsetDateTime readAt = row.getObject("read_at", OffsetDateTime.class);
     return new Notification(
