@@ -6,10 +6,14 @@ import com.banban.ddeulgak.trendidea.application.port.in.TrendIdeas;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import org.springframework.stereotype.Service;
 
 @Service
 class CardNewsService implements GenerateCardNews {
+  private static final int RECENT_DAYS = 3;
+  private static final int RECENT_COUNT = 15;
+
   private final TrendIdeas trends;
 
   CardNewsService(TrendIdeas trends) {
@@ -38,6 +42,28 @@ class CardNewsService implements GenerateCardNews {
             })
             .toList();
     return new Listing(snapshot.categoryId(), snapshot.categoryName(), snapshot.date(), cards);
+  }
+
+  @Override
+  public List<RecentIdea> recent(LocalDate today) {
+    return IntStream.range(0, RECENT_DAYS)
+        .mapToObj(today::minusDays)
+        .flatMap(date -> trends.find(date).stream())
+        .filter(snapshot -> "LEGACY".equals(snapshot.ideaType()))
+        .flatMap(snapshot -> snapshot.cards().stream().map(card -> recentIdea(snapshot, card)))
+        .limit(RECENT_COUNT)
+        .toList();
+  }
+
+  private static RecentIdea recentIdea(TrendIdeas.Response snapshot, TrendIdeas.Card card) {
+    return new RecentIdea(
+        snapshot.categoryId(),
+        snapshot.categoryName(),
+        snapshot.date(),
+        card.rank(),
+        card.keyword(),
+        card.cardNews().title(),
+        card.idea());
   }
 
   @Override

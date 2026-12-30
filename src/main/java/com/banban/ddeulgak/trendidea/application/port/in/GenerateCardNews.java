@@ -7,6 +7,8 @@ import java.util.Optional;
 public interface GenerateCardNews {
   Listing list(int categoryId);
 
+  List<RecentIdea> recent(LocalDate today);
+
   Optional<Result> find(int categoryId, LocalDate date, int rank);
 
   record Result(
@@ -27,6 +29,15 @@ public interface GenerateCardNews {
       String imageUrl,
       String hook,
       String keywordSource) {}
+
+  record RecentIdea(
+      int categoryId,
+      String categoryName,
+      LocalDate date,
+      int rank,
+      String keyword,
+      String ideaName,
+      String solution) {}
 
   record CardNews(String title, List<Slide> slides, CardNewsIdea idea) {}
 
