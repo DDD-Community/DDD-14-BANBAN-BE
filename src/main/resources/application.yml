@@ -47,7 +47,7 @@ idea-pipeline:
 
 fcm:
   enabled: ${FCM_ENABLED:false}
-  credentials-path: ${FCM_CREDENTIALS_PATH:}
+  credentials-json: ${FCM_CREDENTIALS_JSON:}
 
 notifications:
   enabled: ${NOTIFICATIONS_ENABLED:false}
