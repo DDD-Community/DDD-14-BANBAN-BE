@@ -10,7 +10,6 @@ import com.banban.ddeulgak.IntegrationTest;
 import com.banban.ddeulgak.auth.application.port.out.AccessTokenIssuer;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserCommand;
 import com.banban.ddeulgak.user.application.port.in.RegisterUserUseCase;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -128,9 +127,7 @@ class DeviceTokenControllerTest {
   }
 
   private UUID newUserId() {
-    return registerUserUseCase
-        .register(new RegisterUserCommand("DEV_AI", "PRACTICAL_TOOL", LocalTime.of(9, 0), true))
-        .userId();
+    return registerUserUseCase.register(new RegisterUserCommand(true)).userId();
   }
 
   private List<Map<String, Object>> stored(String token) {
