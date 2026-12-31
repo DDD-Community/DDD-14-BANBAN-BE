@@ -155,7 +155,7 @@ class TrendIdeasIntegrationTest {
         idea,
         "고객",
         List.of("기능"),
-        List.of(new Citation("news", "갤럭시 소식", "발췌문", "https://example.com/galaxy", null)),
+        List.of(new Citation("news", "갤럭시 소식", "발췌문", "https://example.com/galaxy", null, null)),
         new CardNews(
             "갤럭시 트렌드",
             List.of(new Slide("배경", "본문")),
