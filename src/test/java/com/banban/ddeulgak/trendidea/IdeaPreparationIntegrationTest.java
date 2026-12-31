@@ -106,7 +106,8 @@ class IdeaPreparationIntegrationTest {
           .andExpect(jsonPath("$.ideas[0].solution").value("해결"))
           .andExpect(jsonPath("$.ideas[0].features[0].reason").value("할 수 있어요"))
           .andExpect(jsonPath("$.card.increasePercentage").isEmpty())
-          .andExpect(jsonPath("$.card.sources[0].press").value("언론사"));
+          .andExpect(jsonPath("$.card.sources[0].press").value("언론사"))
+          .andExpect(jsonPath("$.card.sources[0].publishedAt").value("1970-01-01"));
       mvc.perform(get(CARD_NEWS + "/detail" + card(today.plusDays(1))).with(user))
           .andExpect(status().isNotFound());
       mvc.perform(

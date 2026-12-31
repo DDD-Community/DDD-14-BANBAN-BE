@@ -18,6 +18,7 @@ import com.banban.ddeulgak.trendidea.application.port.out.TrendIdeaStore;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -140,7 +141,13 @@ class IdeaPreparationService implements PrepareIdeas {
     List<Citation> sources =
         candidate.articles().stream()
             .map(article ->
-                new Citation("news", article.title(), null, article.url(), article.press()))
+                new Citation(
+                    "news",
+                    article.title(),
+                    null,
+                    article.url(),
+                    article.press(),
+                    LocalDate.ofInstant(article.publishedAt(), ZoneId.of("Asia/Seoul"))))
             .toList();
     return new Card(
         rank,
