@@ -75,6 +75,21 @@ class IdeaGenerationServiceTest {
   }
 
   @Test
+  void shortensOnceMoreWhenStillOverTheLimit() {
+    publish(1);
+    when(writer.group(any())).thenAnswer(call -> List.of(call.<List<ArticleSignal>>getArgument(0)));
+    var first = draft("한 번에 줄어들지 않는 아주아주 긴 질문인가요?");
+    var second = draft("한 번 줄였지만 아직도 조금 긴 질문인가요?");
+    when(writer.write(any())).thenReturn(Optional.of(first));
+    when(writer.shorten(first)).thenReturn(second);
+    when(writer.shorten(second)).thenReturn(draft("짧은 질문?"));
+
+    assertThat(service.generate(Instant.EPOCH, Instant.MAX, Set.of()))
+        .extracting(candidate -> candidate.draft().hook())
+        .containsExactly("짧은 질문?");
+  }
+
+  @Test
   void dropsOnlyTheCardWhenShorteningFails() {
     publish(1);
     when(writer.group(any())).thenAnswer(call -> List.of(call.<List<ArticleSignal>>getArgument(0)));
