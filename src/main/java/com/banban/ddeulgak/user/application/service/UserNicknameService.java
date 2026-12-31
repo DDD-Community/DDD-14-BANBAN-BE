@@ -32,7 +32,8 @@ class UserNicknameService implements UserNicknameUseCase {
     String normalized = Normalizer.normalize(nickname.strip(), Normalizer.Form.NFC);
     int length = normalized.codePointCount(0, normalized.length());
     if (length < 2 || length > 10 || normalized.codePoints().anyMatch(Character::isISOControl)) {
-      throw new IllegalArgumentException("Nickname must contain 2 to 10 characters without control characters");
+      throw new IllegalArgumentException(
+          "Nickname must contain 2 to 10 characters without control characters");
     }
     if (!users.updateNickname(userId, normalized)) {
       throw notFound();

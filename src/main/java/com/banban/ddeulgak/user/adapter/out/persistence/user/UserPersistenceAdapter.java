@@ -25,7 +25,8 @@ class UserPersistenceAdapter implements UserRepository {
     for (int attempt = 0; attempt < 10; attempt++) {
       String nickname = "유저" + UUID.randomUUID().toString().substring(0, 8);
       int inserted =
-          jdbc.sql("""
+          jdbc.sql(
+                  """
                   INSERT INTO users (id, nickname, created_at, updated_at)
                   VALUES (:id, :nickname, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                   ON CONFLICT ON CONSTRAINT users_nickname_key DO NOTHING
@@ -50,10 +51,11 @@ class UserPersistenceAdapter implements UserRepository {
   @Override
   public boolean updateNickname(UUID userId, String nickname) {
     try {
-      return jdbc.sql("""
-                      UPDATE users SET nickname = :nickname, updated_at = CURRENT_TIMESTAMP
-                      WHERE id = :id
-                      """)
+      return jdbc.sql(
+                  """
+                  UPDATE users SET nickname = :nickname, updated_at = CURRENT_TIMESTAMP
+                  WHERE id = :id
+                  """)
               .param("id", userId)
               .param("nickname", nickname)
               .update()
@@ -69,7 +71,8 @@ class UserPersistenceAdapter implements UserRepository {
     jdbc.sql("UPDATE users SET nickname = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = :id")
         .param("id", userId)
         .update();
-    jdbc.sql("""
+    jdbc.sql(
+            """
             INSERT INTO user_withdrawals (user_id, reasons, detail, created_at)
             VALUES (:id, :reasons, :detail, CURRENT_TIMESTAMP)
             """)

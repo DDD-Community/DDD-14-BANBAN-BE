@@ -1,7 +1,6 @@
 package com.banban.ddeulgak.user.application.port.out;
 
 import com.banban.ddeulgak.user.application.domain.User;
-
 import java.util.Optional;
 import java.util.UUID;
 

@@ -1,8 +1,9 @@
-package com.banban.ddeulgak.comment;
+package com.banban.ddeulgak.comment.adapter.in;
 
-import com.banban.ddeulgak.comment.CardDiscussionService.AuthoredComment;
-import com.banban.ddeulgak.comment.CardDiscussionService.BlockedUser;
-import com.banban.ddeulgak.comment.CardDiscussionService.Comment;
+import com.banban.ddeulgak.comment.application.port.in.CardDiscussion;
+import com.banban.ddeulgak.comment.application.port.in.CardDiscussion.AuthoredComment;
+import com.banban.ddeulgak.comment.application.port.in.CardDiscussion.BlockedUser;
+import com.banban.ddeulgak.comment.application.port.in.CardDiscussion.Comment;
 import io.swagger.v3.oas.annotations.Operation;
 import java.time.LocalDate;
 import java.util.List;
@@ -31,7 +32,7 @@ class CardDiscussionController {
   private static final String CARD_COMMENTS = "/trend-ideas/card-news/comments";
   private static final String COMMENT = "/comments/{commentId}";
   private static final String BLOCKS = "/users/me/blocks";
-  private final CardDiscussionService discussion;
+  private final CardDiscussion discussion;
 
   @GetMapping("/users/me/comments")
   @Operation(summary = "내 댓글과 답글 조회", description = "내가 작성한 댓글과 답글을 최신순으로 반환합니다.")
@@ -39,9 +40,18 @@ class CardDiscussionController {
     return discussion.listMine(userId(jwt));
   }
 
+  @DeleteMapping("/users/me/comments")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(summary = "선택한 내 댓글과 답글 일괄 삭제", description = "ids에 최대 100개의 댓글 ID를 전달합니다.")
+  void deleteMyComments(@AuthenticationPrincipal Jwt jwt, @RequestParam List<UUID> ids) {
+    discussion.deleteMine(userId(jwt), ids);
+  }
+
   @GetMapping(CARD_COMMENTS)
   @Operation(summary = "카드 댓글과 답글 조회", description = "답글은 parentId로 원댓글과 연결합니다.")
-  List<Comment> comments(@AuthenticationPrincipal Jwt jwt, @RequestParam int categoryId,
+  List<Comment> comments(
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam int categoryId,
       @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
       @RequestParam int rank) {
     return discussion.list(userId(jwt), categoryId, date, rank);
@@ -50,15 +60,20 @@ class CardDiscussionController {
   @PostMapping(CARD_COMMENTS)
   @ResponseStatus(HttpStatus.CREATED)
   @Operation(summary = "카드 댓글 또는 답글 작성", description = "답글을 작성할 때 원댓글 ID를 parentId로 전달합니다.")
-  Comment post(@AuthenticationPrincipal Jwt jwt, @RequestParam int categoryId,
+  Comment post(
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam int categoryId,
       @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-      @RequestParam int rank, @RequestBody PostComment request) {
+      @RequestParam int rank,
+      @RequestBody PostComment request) {
     return discussion.post(userId(jwt), categoryId, date, rank, request.parentId(), request.body());
   }
 
   @PatchMapping(COMMENT)
   @Operation(summary = "내 댓글 또는 답글 수정")
-  Comment edit(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID commentId,
+  Comment edit(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID commentId,
       @RequestBody EditComment request) {
     return discussion.edit(userId(jwt), commentId, request.body());
   }
@@ -87,8 +102,8 @@ class CardDiscussionController {
   @PostMapping(COMMENT + "/reports")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "댓글 신고")
-  void report(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID commentId,
-      @RequestBody Report request) {
+  void report(
+      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID commentId, @RequestBody Report request) {
     discussion.report(userId(jwt), commentId, request.reason());
   }
 

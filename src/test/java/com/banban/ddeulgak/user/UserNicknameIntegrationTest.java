@@ -36,16 +36,25 @@ class UserNicknameIntegrationTest {
     assertThat(firstNickname).matches("유저[0-9a-f]{8}");
     assertThat(secondNickname).matches("유저[0-9a-f]{8}").isNotEqualTo(firstNickname);
 
-    mvc.perform(patch(PATH).with(jwt().jwt(token -> token.subject(first.toString())))
-            .contentType(MediaType.APPLICATION_JSON).content("{\"nickname\":\"새이름\"}"))
+    mvc.perform(
+            patch(PATH)
+                .with(jwt().jwt(token -> token.subject(first.toString())))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nickname\":\"새이름\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.nickname").value("새이름"));
-    mvc.perform(patch(PATH).with(jwt().jwt(token -> token.subject(second.toString())))
-            .contentType(MediaType.APPLICATION_JSON).content("{\"nickname\":\"새이름\"}"))
+    mvc.perform(
+            patch(PATH)
+                .with(jwt().jwt(token -> token.subject(second.toString())))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nickname\":\"새이름\"}"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("NICKNAME_ALREADY_EXISTS"));
-    mvc.perform(patch(PATH).with(jwt().jwt(token -> token.subject(second.toString())))
-            .contentType(MediaType.APPLICATION_JSON).content("{\"nickname\":\"한\"}"))
+    mvc.perform(
+            patch(PATH)
+                .with(jwt().jwt(token -> token.subject(second.toString())))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nickname\":\"한\"}"))
         .andExpect(status().isBadRequest());
 
     assertThat(nickname(first)).isEqualTo("새이름");
