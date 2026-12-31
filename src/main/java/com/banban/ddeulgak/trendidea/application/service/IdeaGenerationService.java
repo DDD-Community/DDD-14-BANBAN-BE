@@ -26,6 +26,7 @@ class IdeaGenerationService {
   private static final int SCREEN_SIZE = 20;
   private static final int MAX_SOURCES = 3;
   private static final int MAX_BODY_LENGTH = 3000;
+  private static final int MAX_SHORTEN_CALLS = 2;
   private static final int CONCURRENCY = 10;
   private static final int MAX_FAILURE_PERCENT = 10;
 
@@ -78,11 +79,11 @@ class IdeaGenerationService {
   }
 
   private Optional<IdeaDraft> fitLength(IdeaDraft draft) {
-    if (draft.longFields().isEmpty()) {
-      return Optional.of(draft);
+    IdeaDraft fitted = draft;
+    for (int count = 0; count < MAX_SHORTEN_CALLS && !fitted.longFields().isEmpty(); count++) {
+      fitted = attempt("shorten", fitted, writer::shorten).orElse(fitted);
     }
-    return attempt("shorten", draft, writer::shorten)
-        .filter(shortened -> shortened.longFields().isEmpty());
+    return Optional.of(fitted).filter(result -> result.longFields().isEmpty());
   }
 
   private <T, R> List<R> runAll(String step, List<T> inputs, Function<T, R> task) {
