@@ -25,14 +25,14 @@ public record IdeaDraft(
     List<LongField> fields = new ArrayList<>();
     fields.add(new LongField("description", description, 30));
     fields.add(new LongField("hook", hook, 18));
-    fields.add(new LongField("idea_name", ideaName, 14));
+    fields.add(new LongField("idea_name", ideaName, 12));
     fields.add(new LongField("happening", happening, 80));
     fields.add(new LongField("target", target, 24));
     fields.add(new LongField("pain", pain, 80));
     fields.add(new LongField("solution", solution, 34));
     for (int index = 0; index < features.size(); index++) {
       fields.add(new LongField(featureField(index, "name"), features.get(index).name(), 12));
-      fields.add(new LongField(featureField(index, "reason"), features.get(index).reason(), 34));
+      fields.add(new LongField(featureField(index, "reason"), features.get(index).reason(), 45));
     }
     return fields.stream()
         .filter(field -> field.text().codePointCount(0, field.text().length()) > field.max())
